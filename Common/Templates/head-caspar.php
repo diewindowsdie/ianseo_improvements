@@ -2,8 +2,10 @@
 <head>
 <meta name="google" content="notranslate">
 <meta http-equiv="Content-Type" content="text/html; charset=<?php echo PageEncode ?>">
-<title><?php print ProgramName . ' ' . ProgramVersion . (defined('ProgramBuild') ? ' ('.ProgramBuild.')' : '');;?></title>
-<?php
+<title><?php
+    global $titleOverride;
+    echo $titleOverride ?? (ProgramName . ' ' . ProgramVersion . (defined('ProgramBuild') ? ' ('.ProgramBuild.')' : ''));
+?></title><?php
 if(empty($NOSTYLE)) {
 	echo '<link href="'.$CFG->ROOT_DIR.'Modules/Caspar/caspar.css" media="screen" rel="stylesheet" type="text/css">';
 }

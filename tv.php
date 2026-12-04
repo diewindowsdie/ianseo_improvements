@@ -1,4 +1,5 @@
 <?php
+error_reporting(E_ALL);
 require_once(dirname(__FILE__) . '/config.php');
 require_once(dirname(__FILE__) . '/Common/Lib/CommonLib.php');
 
@@ -85,6 +86,13 @@ $JS_SCRIPT=array(
 		body {position:absolute; margin:0; padding:0; top:0; bottom:0; width:100%; height:100%;}
 		.TvoChannel {display:block;border:none;padding:0;width:100%;}</style>'
 );
+
+global $titleOverride;
+$resultSet = safe_r_sql("select t.ToName from TVOut ch 
+    left join Tournament t on ch.TVOTourCode = t.ToCode
+	where ch.TVOId = " . $Channel);
+$row = safe_fetch($resultSet);
+$titleOverride = $row->ToName;
 
 include('Common/Templates/head-caspar.php');
 
