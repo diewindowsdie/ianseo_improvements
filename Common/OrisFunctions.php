@@ -1285,7 +1285,7 @@ function getStartListAlphabetical($ORIS='', $Athlete=false) {
 }
 
 
-function getStartListCategory($ORIS=false, $orderByTeam=0, $Events=array()) {
+function getStartListCategory($ORIS=false, $orderByTeam=0, $Events=array(), $athletesOnly = true) {
 	$Data=new StdClass();
 
 	$Data->Code='C32C';
@@ -1344,7 +1344,6 @@ function getStartListCategory($ORIS=false, $orderByTeam=0, $Events=array()) {
 	} else {
 		$Data->HideCols = GetParameter("IntEvent");
 		$Data->Description=get_text('StartlistTeam','Tournament');
-		$Data->Description=get_text('StartlistTeam','Tournament');
 	}
 
 	if(!empty($_REQUEST['TeamEvents'])) {
@@ -1358,7 +1357,7 @@ function getStartListCategory($ORIS=false, $orderByTeam=0, $Events=array()) {
 		$Events=$_REQUEST['TeamEvents'];
 	}
 
-	$MyQuery = getStartListCategoryQuery($ORIS, $orderByTeam, $Events);
+	$MyQuery = getStartListCategoryQuery($ORIS, $orderByTeam, $Events, $athletesOnly);
 	$OldCategory='';
 	$Group=0;
 

@@ -18,7 +18,7 @@ require_once('Common/Fun_FormatText.inc.php');
 require_once('Common/OrisFunctions.php');
 require_once('Common/pdf/PdfChunkLoader.php');
 
-$PdfData=getStartListCategory(false,isset($_REQUEST["MainOrder"]) ? $_REQUEST["MainOrder"] : false);
+$PdfData=getStartListCategory(false,isset($_REQUEST["MainOrder"]) ? $_REQUEST["MainOrder"] : false, [], !isset($_REQUEST["IncludeNonAthletes"]));
 
 if(!isset($isCompleteResultBook))
 	$pdf = new ResultPDF($PdfData->Description);

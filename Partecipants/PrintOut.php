@@ -141,6 +141,7 @@ $IncludeJquery=true;
 			<a href="PrnCategory.php" class="Link" target="PrintOut">
 			<img src="../Common/Images/pdf.gif" alt="<?php print get_text('StartlistCategory','Tournament');?>" border="0"><br><?php print get_text('StartlistCategory','Tournament');?></a>
 			<br/><a href="PrnCategory.php?SinglePage=1" class="Link" target="PrintOut"><?php print get_text('StartlistEachCategory','Tournament');?></a>
+            <br/><a href="PrnCategory.php?SinglePage=1&IncludeNonAthletes=1" class="Link" target="PrintOut"><?php print get_text('StartlistEachCategoryAll','Tournament');?></a>
 			<br/><a href="PrnCategory.php?tf=1" class="Link" target="PrintOut">+ <?php print get_text('TargetType');?></a>
 		</td>
 		<?php foreach ($sessions as $s) { ?>
@@ -149,6 +150,7 @@ $IncludeJquery=true;
 					<img src="../Common/Images/pdf_small.gif" alt="<?php print get_text('StartlistCategory','Tournament');?>" border="0"><br>
 					<?php print $s->Descr;?>
 				</a>
+                <br/><a href="PrnCategory.php?Session=<?php print $s->SesOrder;?>&IncludeNonAthletes=1" class="Link" target="PrintOut"><?php print get_text('StartlistEachCategoryAll','Tournament');?></a>
 				<br/><a href="PrnCategory.php?Session=<?php print $s->SesOrder;?>&tf=1" class="Link" target="PrintOut">+ <?php print get_text('TargetType');?></a>
                 <br/><a href="OrisTeamList.php?Session=<?php print $s->SesOrder;?>" class="Link" target="ORISPrintOut"><?php print get_text('StdORIS','Tournament');?></a>
 			</td>

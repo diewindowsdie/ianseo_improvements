@@ -1253,7 +1253,7 @@ function getStartListAlphaQuery($ORIS=false, $Athlete=false) {
 	return $MyQuery;
 }
 
-function getStartListCategoryQuery($ORIS=false, $orderByTeam=0, $Events=array()) {
+function getStartListCategoryQuery($ORIS=false, $orderByTeam=0, $Events=array(), $athletesOnly = true) {
     if($ORIS) {
         // this list retrieval is now completely different and based on Individuals and Teams directly
         $MyQuery = "SELECT distinct
@@ -1357,6 +1357,9 @@ function getStartListCategoryQuery($ORIS=false, $orderByTeam=0, $Events=array())
         }
         if($Events) {
             $MyQuery .= " AND concat(EvTeamEvent,EvCode) in (" . implode(",", StrSafe_DB($Events)) . ")";
+        }
+        if ($athletesOnly) {
+            $MyQuery .= " AND ClAthlete = 1 and DivAthlete = 1";
         }
         $MyQuery.= " GROUP BY EvTeamEvent, EventCode, SesName, Bib, Athlete, Session, TargetNo, NationCode, NationCode2, NationCode3,
 			EnSubTeam, ClassCode, DivCode, IsAthlete, AgeClass, SubClass, Status, `IC`, `TC`, `IF`, `TF`, `TM`,

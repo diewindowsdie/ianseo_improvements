@@ -801,6 +801,7 @@ $lang['StartlistCountry']='Список участников по региона
 $lang['StartlistCountryOnlyAthletes']='Список спортсменов по регионам';
 $lang['StartlistCountryPictures']='Участники команд по регионам (с фото)';
 $lang['StartlistEachCategory']='Список спортсменов по категориям (с разрывами)';
+$lang['StartlistEachCategoryAll']='Список участников по категориям, включая не-спортсменов';
 $lang['StartlistEachCountry']='Участники команд по регионам (с разрывами)';
 $lang['StartlistSession']='Список спортсменов по мишеням';
 $lang['StartlistSessionEmptyPlaces']='- только пустые мишени-';
