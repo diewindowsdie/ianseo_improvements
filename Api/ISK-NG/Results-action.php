@@ -157,12 +157,20 @@ if($isRW) {
                         $Options['event'] = array();
                         $Options['matchno'] = array();
                         foreach ($id as $sglImport) {
+                        	$prefix = 'device_';
+        	            	if (substr($sglImport, 0, strlen($prefix)) == $prefix) {
+    	                    	$sglImport = substr($sglImport, strlen($prefix));
+		                    }
                             $bits = explode('|', $sglImport);
                             $Options['team'] = $bits[0];
                             $Options['event'][] = $bits[1];
                             $Options['matchno'][] = $bits[2] . ',' . ($bits[2] + 1);
                         }
                     } else {
+                    	$prefix = 'device_';
+                    	if (substr($id, 0, strlen($prefix)) == $prefix) {
+                        	$id = substr($id, strlen($prefix));
+	                    }
                         $bits = explode('|', $id);
 
                         $Options['team'] = $bits[0];
@@ -221,6 +229,10 @@ if($isRW) {
                 case 'M':
                     // id is the concatenation of teamevent, event and left matchno
                     if ($_REQUEST['act'] == 'import') {
+                    	$prefix = 'device_';
+                    	if (substr($id, 0, strlen($prefix)) == $prefix) {
+                        	$id = substr($id, strlen($prefix));
+	                    }
                         $bits = explode('|', $id);
 
                         $Options['team'] = $bits[0];
