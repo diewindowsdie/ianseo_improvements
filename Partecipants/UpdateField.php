@@ -109,18 +109,18 @@
 					. $Campo . "=" . StrSafe_DB(stripslashes($Value)) . " "
 					. "WHERE " . $Arr_Tabelle[$Tabella][1] . "=" . StrSafe_DB($Chiave). " ";
 				$RsUp=safe_w_sql($Update);
-				//этот запрос не выполнится успешно никогда, потому что в таблице нет таких полей
-//				if(safe_w_affected_rows()) {
-//					switch($Campo) {
-//						case 'EnName':
-//						case 'EnFirstName':
-//						case 'CoName':
-//						case 'CoNameComplete':
-//							$str = "update Qualifications set QuBacknoPrinted=0 where " . $Arr_Tabelle[$Tabella][1] . "=" . StrSafe_DB($Chiave);
-//						safe_w_sql($str);
-//							break;
-//					}
-//				}
+				if(safe_w_affected_rows()) {
+					switch($Campo) {
+						case 'EnName':
+						case 'EnFirstName':
+						case 'EnMiddleName':
+						case 'CoName':
+						case 'CoNameComplete':
+							$str = "update Qualifications set QuBacknoPrinted=0 where " . $Arr_Tabelle[$Tabella][1] . "=" . StrSafe_DB($Chiave);
+						safe_w_sql($str);
+							break;
+					}
+				}
 
 				if (!$RsUp)
 				{
