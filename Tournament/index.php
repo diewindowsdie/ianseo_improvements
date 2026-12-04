@@ -753,7 +753,7 @@ echo '<select name="xx_ToUseHHT">
                         print "checked=\"checked\"";
                     }
                 } ?>/>
-                <label for="internationalProtocol">Протокол международного формата (скрыть подписи ГСК, список судей, отчества спортсменов)</label>
+                <label for="internationalProtocol">Протокол международного формата (скрыть подписи ГСК, список судей, отчества спортсменов и нормативы)</label>
             </td>
         </tr>
     <tr>
