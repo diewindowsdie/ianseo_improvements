@@ -9,36 +9,6 @@ require_once('Common/Lib/CommonLib.php');
 //require_once('Common/Fun_Phases.inc.php');
 $IsBlocked = IsBlocked(BIT_BLOCK_TOURDATA);
 
-if (false and isset($_REQUEST['Command'])) {
-	if (!IsBlocked(BIT_BLOCK_TOURDATA) && $_REQUEST['Command']=='SAVE') {
-		$BitMask=0;
-		foreach($_REQUEST as $Key => $Value) {
-			if (substr($Key,0,19)=='d_EvFinalAthTarget_') {
-				list(,,$e)=explode('_',$Key);
-				$BitMask+=($Value*pow(2,$e));
-				/*
-				 * Questa parte potrebbe essere risolta tramite una sola query.
-				 * Occorre usare gli operatori bit a bit di mysql per trovare
-				 * le fasi con il Bit=1
-				 */
-				if ($Value==1) {
-					$Phase = floor(pow(2,$e)/2);
-					$Update = "UPDATE FinSchedule AS fs1 
-						    LEFT JOIN FinSchedule AS fs2 ON fs1.FSMatchNo=(fs2.FSMatchNo-1) AND fs1.FSEvent=fs2.FSEvent AND fs1.FSTeamEvent=fs2.FSTeamEvent AND fs1.FSTournament=fs2.FSTournament 
-							SET fs2.FSTarget = fs1.FSTarget 
-							WHERE fs1.FSEvent=" . StrSafe_DB($_REQUEST['d_Event2Set']) . " AND fs1.FSTeamEvent='0' AND 
-							fs1.FSTournament=" . StrSafe_DB($_SESSION['TourId']) . " AND (fs1.FSMatchNo% 2)=0 
-							AND fs1.FSMatchNO IN(SELECT GrMatchNo FROM Grids WHERE GrPhase=" . StrSafe_DB($Phase) . ")";
-					$Rs=safe_w_sql($Update);
-				}
-			}
-		}
-		$Update = "UPDATE Events SET EvFinalAthTarget=" . StrSafe_DB($BitMask) . " 
-				WHERE EvCode=" . StrSafe_DB($_REQUEST['d_Event2Set']) . " AND EvTeamEvent='0' AND EvTournament=" . StrSafe_DB($_SESSION['TourId']);
-		$Rs=safe_w_sql($Update);
-	}
-}
-
 $Team=empty($_REQUEST['team']) ? 0 : 1;
 $Option='AthButt';
 if(!empty($_REQUEST['option'])) {
@@ -85,9 +55,9 @@ echo '<table class="Tabella" style="width:unset;min-width:50%;margin:auto">
 		<th class="Title phhide">'.get_text('Ends', 'Tournament').'</th>
 		<th class="Title phhide">'.get_text('Arrows', 'Tournament').'</th>
 		<th class="Title phhide">'.get_text('ShotOffShort', 'Tournament').'</th>
-		<th class="Title ph64">'.get_text('64_Phase').' | '.get_text('48_Phase').'</th>
-		<th class="Title ph32">'.get_text('32_Phase').' | '.get_text('24_Phase').'</th>
-		<th class="Title ph16">'.get_text('16_Phase').'</th>
+		<th class="Title ph64"><span class="subph64">'.get_text('64_Phase').'</span> <span class="subph48">'.get_text('48_Phase').'<span</th>
+		<th class="Title ph32"><span class="subph32">'.get_text('32_Phase').'</span> <span class="subph24">'.get_text('24_Phase').'</th>
+		<th class="Title ph16"><span class="subph16">'.get_text('16_Phase').'</span> <span class="subph14">'.get_text('14_Phase').'</span> <span class="subph12">'.get_text('12_Phase').'</th>
 		<th class="Title ph8">'.get_text('8_Phase').'</th>
 		<th class="Title ph4">'.get_text('4_Phase').'</th>
 		<th class="Title ph2">'.get_text('2_Phase').'</th>

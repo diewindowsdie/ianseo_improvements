@@ -17,6 +17,7 @@ $lang['RoundNumShort']='Rnd {$a}';
 $lang['RoundRobinSetup']='Round Robin Setup';
 $lang['Rounds']='Runden';
 $lang['Setup']='Setup';
+$lang['ShowEndDetails']='Passe Details';
 $lang['TargetAssignment']='Scheibeneinteilung';
 $lang['TieBreak-1-Short']='TB1';
 $lang['TieBreak-2-Short']='TB2';

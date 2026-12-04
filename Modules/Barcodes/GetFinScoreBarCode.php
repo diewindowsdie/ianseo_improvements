@@ -282,13 +282,16 @@ if($Match) {
     echo '</td>';
     echo '</tr>';
     echo '<tr>';
-    echo '<td colspan="2" class="Command Bold"><a href="'.go_get(array('C'=>$_REQUEST['B'])).'">CONFIRM</a></td>';
-    echo '<td>&nbsp;</td>';
-    echo '<td colspan="2" class="Command"><a href="'.go_get(array('C'=> 'EDIT')).'">Edit arrows</a>';
-    echo '</td>';
+    echo '<td colspan="5" class="Command Bold"><div class="m-2 ScoreBig"><a href="'.go_get(array('C'=>$_REQUEST['B'])).'">CONFIRM</a></div></td>';
     echo '</tr>';
-    if(($errorTeamComponent[0] or $errorTeamComponent[1])) {
-        echo '<tr><td colspan="5" class="Command"><a href="'.go_get(array('C'=> 'COMPONENTS')).'">'.get_text('TeamShootingOrder', 'Tournament').'</a></td></tr>';
+    if($Match->teamEvent and module_exists('ExtendedORIS')) {
+        echo '<tr>';
+        echo '<td colspan="2" class="Command"><a href="'.go_get(array('C'=> 'COMPONENTS')).'">'.get_text('TeamShootingOrder', 'Tournament').'</a></td>';
+        echo '<td>&nbsp;</td>';
+        echo '<td colspan="2" class="Command"><a href="'.go_get(array('C'=> 'EDIT')).'">Edit arrows</a></td>';
+        echo '</tr>';
+    } else {
+        echo '<tr><td colspan="5" class="Command"><a href="'.go_get(array('C'=> 'EDIT')).'">Edit arrows</a></td></tr>';
     }
     echo '</table></td></tr>';
 }

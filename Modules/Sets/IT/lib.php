@@ -739,7 +739,7 @@ function InsertStandard3DEvents($TourId, $SubRule) {
 	InsertClassEvent($TourId, 1, 1, 'SQJM',  'CO',  'JM');
 	InsertClassEvent($TourId, 2, 1, 'SQJM',  'LB',  'JM');
 	InsertClassEvent($TourId, 3, 1, 'SQJM',  'AN',  'JM');
-	InsertClassEvent($TourId, 3, 1, 'SQJM',  'AI',  'JM');
+	InsertClassEvent($TourId, 4, 1, 'SQJM',  'AI',  'JM');
 	InsertClassEvent($TourId, 1, 1, 'SQSF',  'CO',  'SF');
 	InsertClassEvent($TourId, 2, 1, 'SQSF',  'LB',  'SF');
 	InsertClassEvent($TourId, 3, 1, 'SQSF',  'AN',  'SF');
@@ -747,7 +747,7 @@ function InsertStandard3DEvents($TourId, $SubRule) {
 	InsertClassEvent($TourId, 1, 1, 'SQJF',  'CO',  'JF');
 	InsertClassEvent($TourId, 2, 1, 'SQJF',  'LB',  'JF');
 	InsertClassEvent($TourId, 3, 1, 'SQJF',  'AN',  'JF');
-	InsertClassEvent($TourId, 3, 1, 'SQJF',  'AI',  'JF');
+	InsertClassEvent($TourId, 4, 1, 'SQJF',  'AI',  'JF');
 }
 
 function InsertStandard3DEliminations($TourId, $SubRule){

@@ -28,8 +28,8 @@
 		// Default IocCode and EnCode of the entry
 		$t=safe_r_sql("select NULLIF(ToIocCode,'') as nocCode, EnCode from Entries inner join Tournament on EnTournament=ToId where EnId=$id and ToId={$_SESSION['TourId']}");
 		$u=safe_fetch($t);
-		$nocCode=$u->nocCode;
-		$orgEnCode=$u->EnCode;
+		$nocCode=$u->nocCode??'';
+		$orgEnCode=$u->EnCode??'';
 
 	// Dati che verranno salvati in Entries
 		$entry=array (

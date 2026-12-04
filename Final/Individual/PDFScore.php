@@ -13,6 +13,7 @@
     }
 
 	$pdf = new ScorePDF((get_text('IndFinal')));
+    $pdf->setStaffVisibility(false);
 	$pdf->setlinewidth(0.1);
     $pdf->setPrintHeader(true);
     $pdf->setPrintFooter(true);

@@ -27,22 +27,18 @@
 	 * @param int $rank: rank da scrivere
 	 * @return boolean: true ok false altrimenti
 	 */
-		protected function writeRow($id,$subteam,$event,$rank)
-		{
+		protected function writeRow($id,$subteam,$event,$rank) {
 			$date=date('Y-m-d H:i:s');
-			$q="
-				UPDATE
-					Teams
-				SET
-					TeRankFinal={$rank},
-					TeTimeStampFinal='{$date}'
-				WHERE
-					TeTournament={$this->tournament} AND TeEvent='{$event}' AND TeCoId={$id} AND TeSubTeam='{$subteam}' and TeIrmTypeFinal<15
-			";
+			$q="UPDATE Teams SET TeRankFinal={$rank}
+				WHERE TeTournament={$this->tournament} AND TeEvent='{$event}' AND TeCoId={$id} AND TeSubTeam='{$subteam}' and TeIrmTypeFinal<15 ";
 			//print $q.'<br><br>';
-			$r=safe_w_sql($q);
-
-			return ($r!==false);
+            safe_w_sql($q);
+            if(safe_w_affected_rows()>0) {
+                safe_w_sql("UPDATE Teams SET TeTimeStampFinal='{$date}' 
+                   WHERE TeTournament={$this->tournament} AND TeEvent='{$event}' AND TeCoId={$id} AND TeSubTeam='{$subteam}' and TeIrmTypeFinal<15");
+                $this->rankChanged[] = $event;
+            }
+            return true;
 		}
 
 
@@ -75,10 +71,11 @@
     			INNER JOIN Events ON TeEvent=EvCode AND TeTournament=EvTournament AND TeFinEvent=1
 				SET TeRankFinal=IF(TeRank > $Field, TeRank, 0), TeTimeStampFinal='{$date}'
 				WHERE TeTournament={$this->tournament} AND EvCode='{$event}' AND EvTeamEvent=1";
-			//print $q.'<br><br>';
-			$r=safe_w_sql($q);
-
-			return ($r!==false);
+            safe_w_sql($q);
+            if(safe_w_affected_rows()>0) {
+                $this->rankChanged[] = $event;
+            }
+            return true;
 		}
 
 	/**
@@ -227,21 +224,23 @@
                             safe_w_SQL("UPDATE TeamFinals SET TfAverageMatch='{$avg[2]}', TfAverageTie='{$avg[3]}' WHERE TfTournament='{$this->tournament}' AND TfEvent='$EventToUse' AND TfMatchNo='{$myRow->OppRealMatchNo}'");
                             $myRow=safe_fetch($rs);
                         }
-                        if($isField3d) {
-                            asort($lstMatches);
-                        } else {
-                            arsort($lstMatches);
-                        }
-                        $pos=numMatchesByPhase($phase)+SavedInPhase($phase)+1;
-                        $rank=$pos;
-                        $oldScore=-1;
-                        foreach ($lstMatches as $match=>$score) {
-                            if($oldScore!=$score) {
-                                $rank=$pos;
-                                $oldScore=$score;
+                        if(count($lstMatches)>=numMatchesByPhase($phase)) {
+                            if($isField3d) {
+                                asort($lstMatches);
+                            } else {
+                                arsort($lstMatches);
                             }
-                            $this->writeRow($toWrite[$match]['id'],$toWrite[$match]['subteam'], $toWrite[$match]['event'],$rank);
-                            $pos++;
+                            $pos = numMatchesByPhase($phase) + SavedInPhase($phase) + 1;
+                            $rank = $pos;
+                            $oldScore = -1;
+                            foreach ($lstMatches as $match => $score) {
+                                if ($oldScore != $score) {
+                                    $rank = $pos;
+                                    $oldScore = $score;
+                                }
+                                $this->writeRow($toWrite[$match]['id'], $toWrite[$match]['subteam'], $toWrite[$match]['event'], $rank);
+                                $pos++;
+                            }
                         }
 					}
 				}
@@ -271,17 +270,14 @@
 	 * (non-PHPdoc)
 	 * @see ianseo/Common/Rank/Obj_Rank#calculate()
 	 */
-		public function calculate()
-		{
-			if (count($this->opts['eventsC'])>0)
-			{
-				foreach ($this->opts['eventsC'] as $c)
-				{
+		public function calculate() {
+            $this->rankChanged = array();
+			if (count($this->opts['eventsC'])>0) {
+				foreach ($this->opts['eventsC'] as $c) {
 					list($event,$phase)=explode('@',$c);
 
 					$x=true;
-					switch ($phase)
-					{
+					switch ($phase) {
 						case -3:
 							$x=$this->calcFromAbs($event);
 							break;
@@ -294,17 +290,14 @@
 						 * Qui devo ciclare a partire dalla fase passata fino agli ori.
 						 * Il primo errore mi fa terminare il metodo con false
 						 */
-							foreach (getPhasesId() as $p)
-							{
+							foreach (getPhasesId() as $p) {
 							// se sono in una fase > di quella passata ignoro
-								if ($p>$phase)
-								{
+								if ($p>$phase) {
 									continue;
 								}
 								$x=$this->calcFromPhase($event,$p);
 
-								if ($x===false)
-								{
+								if ($x===false) {
 									return false;
 								}
 							}
@@ -315,5 +308,7 @@
 						return false;
 				}
 			}
+            $this->rankChanged = array_unique($this->rankChanged);
+            return true;
 		}
 	}

@@ -158,6 +158,9 @@
 	                $display='<span style="margin: 0.5em;">'.get_text('LevelsHelp', 'RoundRobin') . ': ' . $MyRow->EvElim1 . '</span>';
                     $setup='<div style="margin: 0.5em;" class="Button" onclick="location=\''.$CFG->ROOT_DIR.'Modules/RoundRobin/Setup.php?Team=0&Event='.$MyRow->EvCode.'\'">' . get_text('Setup', 'RoundRobin') . '</div>';
                     break;
+                case 6:
+                    echo get_text('EventType-6', 'Tournament');
+                    break;
                 default:
 	                echo get_text('RegularBrackets', 'RoundRobin');
                     $setup='';

@@ -11,7 +11,7 @@ if (isset($_REQUEST['EvCode']) and isset($_REQUEST['EvTeamCreationMode'])) {
         " WHERE EvCode=" . StrSafe_DB($_REQUEST['EvCode']) . " AND EvTeamEvent='1' AND EvTournament=" . StrSafe_DB($_SESSION['TourId']);
     $Rs=safe_w_sql($Update);
     if(safe_w_affected_rows()) {
-        MakeTeamsAbs(null,null,null);
+        MakeTeamsAbs(null,null,$_REQUEST['EvCode']);
     }
     $JSON['error']=0;
 }

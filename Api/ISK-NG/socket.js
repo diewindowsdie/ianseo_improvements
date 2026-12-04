@@ -152,7 +152,7 @@ function notifyControllers(notificationType = BCastComplete, extras = {}) {
 }
 
 function notifyDevices(jsonMsgs) {
-    if(typeof jsonMsgs == undefined) {
+    if(typeof jsonMsgs == 'undefined') {
         return;
     }
     if(!Array.isArray(jsonMsgs)) {

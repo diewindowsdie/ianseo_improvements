@@ -668,7 +668,7 @@ function getApiScheduledSessions($ScheduleOptions=[]) {
 		$aSQL[]="SELECT DISTINCT CONCAT(SesType,ToNumDist,SesOrder) as keyValue, SesType as Type, 'Q' as txtkey,
 				if(SesName='', SesOrder, SesName) as Description, '0' as FirstPhase,
 				IFNULL(CONCAT(SchDay, ' ', SchStart), concat('0000-00-00 00:00:00.', LPAD(SesOrder, 3, '0'))) as dtOrder, group_concat(DiEnds order by DiDistance) MaxEnds, 0 as EvElimType,
-				SesOrder as ComboKey
+				SesOrder as ComboKey, 0 as singleMatch
 			FROM Session
 			INNER JOIN Tournament ON SesTournament=ToId
 			LEFT JOIN DistanceInformation on DiTournament=SesTournament and DiType=SesType and DiSession=SesOrder
@@ -683,7 +683,7 @@ function getApiScheduledSessions($ScheduleOptions=[]) {
 		$aSQL[]="SELECT DISTINCT CONCAT('E1',ElSession) as keyValue, 'E' as Type, 'E1' as txtkey,
 				if(SesName is null or SesName='', ElSession, SesName) as Description, '0' as FirstPhase,
 				IFNULL(CONCAT(SchDay, ' ', SchStart), concat('0000-00-00 00:00:00.', LPAD(ElSession, 3, '0'))) as dtOrder, EvElimEnds as MaxEnds, EvElimType,
-				'E1' as ComboKey
+				'E1' as ComboKey, 0 as singleMatch
 			FROM Events
             inner join Tournament on ToId=EvTournament
 			INNER JOIN Eliminations ON ElTournament=EvTournament and EvCode=ElEventCode and EvTeamEvent=0 and EvElim1>0 and ElElimPhase=0 and EvElimType<3
@@ -698,7 +698,7 @@ function getApiScheduledSessions($ScheduleOptions=[]) {
 		$aSQL[]="SELECT DISTINCT CONCAT('E2',ElSession) as keyValue, 'E' as Type, 'E2' as txtkey,
 				if(SesName is null or SesName='', ElSession, SesName) as Description, '0' as FirstPhase, 
 				IFNULL(CONCAT(SchDay, ' ', SchStart), concat('0000-00-00 00:00:00.', LPAD(ElSession, 3, '0'))) as dtOrder, EvElim2 as MaxEnds, EvElimType,
-				'E2' as ComboKey
+				'E2' as ComboKey, 0 as singleMatch
 			FROM Events
             inner join Tournament on ToId=EvTournament
 			INNER JOIN Eliminations ON ElTournament=EvTournament and EvCode=ElEventCode and EvTeamEvent=0 and EvElim2>0 and ElElimPhase=1 and EvElimType<3
@@ -728,7 +728,7 @@ function getApiScheduledSessions($ScheduleOptions=[]) {
 		$aSQL[]="SELECT DISTINCT CONCAT('I', FSScheduledDate, FSScheduledTime) AS keyValue, FSTeamEvent as Type, FSTeamEvent as txtkey,
 				CONCAT(date_format(FSScheduledDate, '%e %b '),date_format(FSScheduledTime, '%H:%i'), ' ', group_concat(distinct concat('--', GrPhase, '-- ', FsEvent) separator '+')) AS Description, EvFinalFirstPhase as FirstPhase, 
 				CONCAT(FSScheduledDate,' ',FSScheduledTime) as dtOrder, max(if((EvMatchArrowsNo & GrBitPhase), EvElimEnds, EvFinEnds))+3 as MaxEnds, EvElimType,
-				concat(FSTeamEvent,FSScheduledDate,' ',FSScheduledTime) as ComboKey
+				concat(FSTeamEvent,FSScheduledDate,' ',FSScheduledTime) as ComboKey, COUNT(FsEvent)<=2 as singleMatch
 			FROM FinSchedule
             inner join Tournament on ToId=FSTournament
 			inner join Grids on GrMatchNo=FsMatchNo
@@ -757,7 +757,7 @@ function getApiScheduledSessions($ScheduleOptions=[]) {
 		$aSQL[]="SELECT DISTINCT CONCAT(IF(FSTeamEvent=0,'I','T'), FSScheduledDate, FSScheduledTime) AS keyValue, FSTeamEvent as Type, FSTeamEvent as txtkey,
 				CONCAT(date_format(FSScheduledDate, '%e %b '),date_format(FSScheduledTime, '%H:%i'), ' ', group_concat(distinct concat('--', GrPhase, '-- ', FsEvent) separator '+')) AS Description, EvFinalFirstPhase as FirstPhase, 
 				CONCAT(FSScheduledDate,' ',FSScheduledTime) as dtOrder, max(if((EvMatchArrowsNo & GrBitPhase), EvElimEnds, EvFinEnds))+3 as MaxEnds, EvElimType,
-				concat(FSTeamEvent,FSScheduledDate,' ',FSScheduledTime) as ComboKey
+				concat(FSTeamEvent,FSScheduledDate,' ',FSScheduledTime) as ComboKey, COUNT(FsEvent)<=2 as singleMatch
 			FROM FinSchedule
             inner join Tournament on ToId=FSTournament
 			inner join Grids on GrMatchNo=FsMatchNo
@@ -791,7 +791,7 @@ function getApiScheduledSessions($ScheduleOptions=[]) {
 		$aSQL[]="SELECT DISTINCT CONCAT(IF(RrMatchTeam=0,'IR','TR'), RrMatchScheduledDate, RrMatchScheduledTime) AS keyValue, RrMatchTeam as Type, 'R' as txtkey,
 				CONCAT(date_format(RrMatchScheduledDate, '%e %b '),date_format(RrMatchScheduledTime, '%H:%i'), '@', group_concat(distinct concat_ws('|', RrMatchEvent, RrMatchTeam, RrMatchLevel, RrMatchGroup, RrMatchRound) separator '+')) AS Description, EvFinalFirstPhase as FirstPhase, 
 				CONCAT(RrMatchScheduledDate,' ',RrMatchScheduledTime) as dtOrder, (RrLevEnds+5) as MaxEnds, EvElimType,
-				concat(RrMatchScheduledDate,' ',RrMatchScheduledTime) as ComboKey
+				concat(RrMatchScheduledDate,' ',RrMatchScheduledTime) as ComboKey, COUNT(RrMatchEvent)<=2 as singleMatch
 			FROM RoundRobinMatches
             inner join Tournament on ToId=RrMatchTournament
 			inner join RoundRobinLevel on RrLevTournament=RrMatchTournament and RrLevTeam=RrMatchTeam and RrLevLevel=RrMatchLevel

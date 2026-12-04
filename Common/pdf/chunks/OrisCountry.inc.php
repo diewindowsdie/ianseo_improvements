@@ -32,7 +32,8 @@ $lstDoB = array();
 
 $AddPage=false;
 
-foreach(($PdfData->Data['Items']??array()) as $Rows) {
+// Load the rank of the teams if any
+foreach($PdfData->Data['Items'] as $Rows) {
 	if($AddPage and $SinglePage) {
 		$pdf->addpage();
 	}
@@ -40,7 +41,6 @@ foreach(($PdfData->Data['Items']??array()) as $Rows) {
 	if(!$SinglePage) {
 		$pdf->SamePage(count($Rows), 3.5, $pdf->lastY);
 	}
-	$pdf->lastY += 3.5;
 	$first=true;
 	$lstPictures = array();
 	$lstRetakes = array();
@@ -53,9 +53,9 @@ foreach(($PdfData->Data['Items']??array()) as $Rows) {
 		$tmp=array(
 			$MyRow->NationCode,
 			$MyRow->NationComplete,
-			$MyRow->Athlete,
-			$MyRow->IsAthlete && $PdfData->IsRanked ? ($MyRow->Ranking ? $MyRow->Ranking : '-') . '    #' : '',
-			$MyRow->DOB . "   #",
+            $MyRow->Athlete,
+            $MyRow->IsAthlete && $PdfData->IsRanked ? ($MyRow->Ranking ? $MyRow->Ranking : '-') . '    #' : '',
+            $MyRow->DOB . "   #",
 			$Tgt.'  #',
 			$MyRow->EventName
 			);
@@ -63,32 +63,30 @@ foreach(($PdfData->Data['Items']??array()) as $Rows) {
 		if(!$first) {
 			$tmp[0]='';
 			$tmp[1]='';
-		}
+		} else {
+            $pdf->lastY += 3.5;
+        }
 
 		$pdf->printDataRow($tmp);
+        $first = !$pdf->SamePage(2, 3.5, $pdf->lastY,false);
 
-		$first=false;
+        if($PrintDoB and empty($MyRow->DOB)) {
+            $lstDoB[] = array('','',$Tgt.'  #',$MyRow->Athlete,str_repeat('_',25),str_repeat('_',5),$MyRow->EventName);
+        }
+        if($PrintMissing and empty($MyRow->HasPhoto)) {
+            $lstPictures[] = array('', '', $tmp[2], $tmp[3], $tmp[4], $tmp[5], $tmp[6]);
+        }
+        if($PrintToTake and $MyRow->HasPhoto and ($MyRow->PhToRetake or ($MyRow->HasAccreditation and !$MyRow->PhEnId))) {
+            $lstRetakes[] = array('', '', $tmp[2], $tmp[3], $tmp[4], $tmp[5], $tmp[6]);
+        }
 
-		if($PrintDoB and empty($MyRow->DOB)) {
-			$lstDoB[] = array('','',$MyRow->Athlete,str_repeat('_',5),str_repeat('_',25),$Tgt.'  #',$MyRow->EventName);
-		}
-		if($PrintMissing and $MyRow->HasPhoto==0) {
-			$lstPictures[] = array('', '', $tmp[2], $tmp[3], $tmp[4], $tmp[5], $tmp[6]);
-		}
-		if($PrintToTake and ($MyRow->PhToRetake or ($MyRow->HasAccreditation and !$MyRow->PhEnId))) {
-			$lstRetakes[] = array('', '', $tmp[2], $tmp[3], $tmp[4], $tmp[5], $tmp[6]);
-		}
-
-// 		if(!$ONLINE or !$MyRow->IsAthlete) continue;
-
-		$PdfData->HTML['Countries'][$MyRow->NationCode]['Description']=$MyRow->Nation;
-		$PdfData->HTML['Countries'][$MyRow->NationCode]['Archers'][]=array(
-			$MyRow->Athlete,
-			(!empty($PdfData->BisTarget) && (intval(substr($MyRow->TargetNo,1)) > $PdfData->NumEnd) ? 'bis ' . (substr($MyRow->TargetNo,0,-1)-$PdfData->NumEnd) . substr($MyRow->TargetNo,-1,1)  : $MyRow->TargetNo),
-			$MyRow->EvCode ? $MyRow->EventName : ($MyRow->IsAthlete ? $MyRow->DivDescription . ' ' : '') . $MyRow->ClDescription,
-			$MyRow->SesName,
-			);
-
+        $PdfData->HTML['Countries'][$MyRow->NationCode]['Description']=$MyRow->Nation;
+        $PdfData->HTML['Countries'][$MyRow->NationCode]['Archers'][]=array(
+            $MyRow->Athlete,
+            (!empty($PdfData->BisTarget) && (intval(substr($MyRow->TargetNo,1)) > $PdfData->NumEnd) ? 'bis ' . (substr($MyRow->TargetNo,0,-1)-$PdfData->NumEnd) . substr($MyRow->TargetNo,-1,1)  : $MyRow->TargetNo),
+            $MyRow->EvCode ? $MyRow->EventName : ($MyRow->IsAthlete ? $MyRow->DivDescription . ' ' : '') . $MyRow->ClDescription,
+            $MyRow->SesName,
+        );
 	}
 
 	if(!$ONLINE) {
@@ -186,9 +184,8 @@ foreach(($PdfData->Data['Items']??array()) as $Rows) {
 
 			$pdf->cell($Width+10, 4, 'Team Manager signature', 0, 0, 'R');
 			$pdf->cell($Width, 4, '', $BottomLine, 1);
-
 		}
 	}
 }
 
-?>
+

@@ -232,7 +232,7 @@ switch($_REQUEST['item']) {
 						}
 						// recreates the teams
 						MakeTeams(NULL, NULL, $CompId);
-						MakeTeamsAbs(null,null,null, $CompId);
+						MakeTeamsAbs(null,null, null, $CompId);
 					}
 				}
 			} else {

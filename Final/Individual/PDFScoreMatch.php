@@ -12,6 +12,7 @@
 	checkFullACL(AclIndividuals, '', AclReadOnly);
 
 	$pdf = new ScorePDF(false);
+    $pdf->setStaffVisibility(false);
 	$pdf->setBarcodeHeader(empty($_REQUEST['Barcode']) ? '10' : '70');
     $pdf->setPrintHeader(true);
     $pdf->setPrintFooter(true);

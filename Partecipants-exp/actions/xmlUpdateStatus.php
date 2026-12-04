@@ -15,11 +15,8 @@
     checkFullACL(AclParticipants, 'pEntries', AclReadWrite, false);
 
 	$error = 0;
-
 	$tourId=StrSafe_DB($_SESSION['TourId']);
-
-	if (!IsBlocked(BIT_BLOCK_PARTICIPANT))
-	{
+	if (!IsBlocked(BIT_BLOCK_PARTICIPANT)){
 		$recalc=false;
 		$indFEvent=$teamFEvent=$country=$div=$cl=$subCl=$zero=null;
 
@@ -27,12 +24,10 @@
 		$query= "SELECT EnClass FROM Entries WHERE EnId=" . StrSafe_DB($id) . " AND EnStatus<>" . StrSafe_DB($status) . " ";
 		//print $query;exit;
 		$rs=safe_r_sql($query);
-		if ($rs && safe_num_rows($rs)==1)
-		{
+		if ($rs && safe_num_rows($rs)==1) {
 			$recalc=true;
 			$x=Params4Recalc($id);
-			if ($x!==false)
-			{
+			if ($x!==false) {
 				list($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero)=$x;
 			}
 		}
@@ -45,29 +40,25 @@
 		}
 
 		checkAgainstLUE($id);
-		if (!$rs)
-			$error=1;
+		if (!$rs) {
+            $error = 1;
+        }
 
-		if ($recalc)
-		{
-			// ricalcolo il vecchio e il nuovo
-			if (!is_null($indFEvent))
-			RecalculateShootoffAndTeams($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero);
-
+		if ($recalc) {
 			// rank di classe x tutte le distanze
 			$q="SELECT ToNumDist FROM Tournament WHERE ToId={$_SESSION['TourId']}";
 			$r=safe_r_sql($q);
 			$tmpRow=safe_fetch($r);
-			for ($i=0; $i<$tmpRow->ToNumDist;++$i)
-			{
+			for ($i=0; $i<$tmpRow->ToNumDist;++$i) {
 				if (!is_null($indFEvent))
 				CalcQualRank($i,$div.$cl);
 			}
 			MakeIndAbs();
+            MakeTeamsAbs($div,$cl);
 		}
-	}
-	else
-		$error=1;
+	} else {
+        $error = 1;
+    }
 /****** End Controller ******/
 
 /****** Output ******/

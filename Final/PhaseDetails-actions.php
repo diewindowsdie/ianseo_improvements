@@ -24,6 +24,7 @@ if(!empty($_REQUEST['option'])) {
 }
 
 $Phases=array(64,32,16,8,4,2,1,0);
+$subPhases=array(64,48,32,24,16,14,12,8,4,2,1,0);
 
 switch($_REQUEST['act']) {
 	case 'get':
@@ -32,6 +33,9 @@ switch($_REQUEST['act']) {
 		foreach($Phases as $i) {
 			$JSON['show']['ph'.$i]=false;
 		}
+        foreach($subPhases as $i) {
+            $JSON['show']['subph'.$i]=false;
+        }
 		$JSON['error']=0;
 		$q=safe_r_sql("select EvCode, EvEventName, EvFinalFirstPhase, EvFinalAthTarget, EvMatchMultipleMatches, EvMatchArrowsNo, EvElimArrows, EvElimEnds, EvElimSO, EvFinArrows, EvFinEnds, EvFinSO from Events where EvTeamEvent=$Team and EvTournament={$_SESSION['TourId']} and EvFinalFirstPhase>0 order by EvProgr");
 		while($r=safe_fetch($q)) {
@@ -51,6 +55,7 @@ switch($_REQUEST['act']) {
 							continue;
 						}
 						$JSON['show']['ph'.$i]=true;
+                        $JSON['show']['subph'.namePhase($r->EvFinalFirstPhase,$i)]=true;
 
 						if($phase & $r->EvFinalAthTarget) {
 							$t['badge']=2;
@@ -81,6 +86,7 @@ switch($_REQUEST['act']) {
 							continue;
 						}
 						$JSON['show']['ph'.$i]=true;
+                        $JSON['show']['subph'.namePhase($r->EvFinalFirstPhase,$i)]=true;
 
 						if($phase & $r->EvMatchArrowsNo) {
 							$tmp->phases[]=array('val' => 1, 'ph' => $i);

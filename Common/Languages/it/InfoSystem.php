@@ -27,6 +27,7 @@ $lang['NewContent']='Ci sono dati aggiornati';
 $lang['NoDataDisplay']='Nessun dato da mostrare';
 $lang['NotYetDefined']='-non ancora definito-';
 $lang['OfficialBiography']='Biografia Ufficiale';
+$lang['OfficialBiographyShort']='Bio';
 $lang['OlympicFont']='Nome del Font Olimpico';
 $lang['OlympicFont-use']='Usa il font Olimpico';
 $lang['OneDayAfter']='+1 giorno';

@@ -58,6 +58,9 @@
 						}
 					}
 					break;
+                case 'sub_team':
+                    $recalc=true;
+                    break;
 				case 'first_name':
 				case 'name':
 					$value=AdjustCaseTitle($value);
@@ -101,17 +104,11 @@
 			} else {
 			// dopo
 				checkAgainstLUE($id);
-				if ($recalc)
-				{
+				if ($recalc) {
 					$x=Params4Recalc($id);
-					if ($x!==false)
-					{
+					if ($x!==false) {
 						list($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero)=$x;
 					}
-
-				// ricalcolo il vecchio e il nuovo
-					RecalculateShootoffAndTeams($indFEventOld,$teamFEventOld,$countryOld,$divOld,$clOld,$subClOld,$zeroOld);
-					RecalculateShootoffAndTeams($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero);
 
 				// rank di classe x tutte le distanze
 					$q="SELECT ToNumDist FROM Tournament WHERE ToId={$_SESSION['TourId']}";
@@ -122,14 +119,14 @@
 						CalcQualRank($i,$div.$cl);
 					}
 
-				// individuali assoluti
 					MakeIndAbs();
+                    MakeTeamsAbs();
 				}
 			}
 		}
-	}
-	else
-		$error=1;
+	} else {
+        $error = 1;
+    }
 /****** End Controller ******/
 
 /****** Output ******/

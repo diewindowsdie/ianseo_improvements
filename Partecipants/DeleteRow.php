@@ -16,39 +16,33 @@
 	}
     checkFullACL(AclParticipants, 'pEntries', AclReadWrite);
 
-	if (!IsBlocked(BIT_BLOCK_PARTICIPANT))
-	{
+	if (!IsBlocked(BIT_BLOCK_PARTICIPANT)) {
 		$indFEvent=$teamFEvent=$country=$div=$cl=$subCl=$zero=null;
 		$recalc=Params4Recalc($_REQUEST['id']);
-		if ($recalc!==false)
-		{
-			$recalc=true;
+		if ($recalc!==false) {
 			list($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero)=$recalc;
 		}
-
 		if($Id=intval($_REQUEST['id'])) {
 			deleteArcher($Id, true, true);
 		}
 
 	// ricalcolo
-		if ($recalc)
-		{
-			RecalculateShootoffAndTeams($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero);
+		if ($recalc!==false) {
+			//RecalculateShootoffAndTeams($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero);
 
 		// rank di classe x tutte le distanze
 			$q="SELECT ToNumDist FROM Tournament WHERE ToId={$_SESSION['TourId']}";
 			$r=safe_r_sql($q);
 			$tmpRow=safe_fetch($r);
-			for ($i=0; $i<$tmpRow->ToNumDist;++$i)
-			{
+			for ($i=0; $i<$tmpRow->ToNumDist;++$i) {
 				CalcQualRank($i,$div.$cl);
 			}
 
 		// rifaccio gli assoluti
 			$Errore=MakeIndAbs();
+            $Errore=MakeTeamsAbs($div,$cl);
 		}
 	}
 
 	header('Location: index.php?ord=' . $_REQUEST['ord'].'&dir='.$_REQUEST['dir'].'&AllTargets='.$_REQUEST['AllTargets']);
 	exit;
-?>

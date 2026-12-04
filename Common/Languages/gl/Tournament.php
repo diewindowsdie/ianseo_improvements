@@ -1498,7 +1498,6 @@ $lang['Type_ProAMIndoor']='ProAM Interior';
 $lang['Type_SweForestRound']='Rolda forestal sueca';
 $lang['Type_WA_RunArchery']='Run Archery';
 $lang['UDPEnable']='Activar transmisión UDP';
-$lang['UDPNotification']='Notificacións UDP';
 $lang['UDPPort']='Porto UDP';
 $lang['UDPSquawkIdent']='Identificador Squawk';
 $lang['Unisex']='Unisex';

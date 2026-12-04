@@ -289,7 +289,7 @@ require_once('Common/Lib/ArrTargets.inc.php');
 					{$filter}
 					{$TeamFilter}
 				ORDER BY
-					EvProgr,TeEvent, if(IrmShowRank=1, 0, TeIrmType), TeRank ASC, TeGold DESC, TeXnine DESC, CoCode, TeSubTeam, EnSex desc, EnFirstName, tc.TcOrder
+					EvProgr,TeEvent, if(IrmShowRank=1, 0, TeIrmType), TeRank ASC, TeGold DESC, TeXnine DESC, CoCode, TeSubTeam, EnSex desc, tc.TcOrder
 			";
 
 			$r=safe_r_sql($q);
@@ -330,6 +330,7 @@ require_once('Common/Lib/ArrTargets.inc.php');
 									'bib' => get_text('Code','Tournament'),
 									'session' => get_text('Session'),
 									'target' => get_text('Target'),
+                                    'targetShort' => get_text('TargetShort','Tournament'),
 									'athlete' => get_text('Athlete'),
 									'familyname' => get_text('FamilyName', 'Tournament'),
 									'givenname' => get_text('Name', 'Tournament'),

@@ -261,6 +261,7 @@
 							'id'  => 'Id',
 							'bib' => get_text('Code','Tournament'),
 							'target' => get_text('Target'),
+                            'targetShort' => get_text('TargetShort','Tournament'),
 							'athlete' => get_text('Athlete'),
 							'familyname' => get_text('FamilyName', 'Tournament'),
 							'givenname' => get_text('Name', 'Tournament'),

@@ -474,8 +474,10 @@ div.Center  {text-align: center; margin-left: auto; margin-right: auto}
 .jconfirm-content  {
 	font-size: 14px;
 }
-.d-none {display:none!important;}
+.d-flex {display:flex;}
+.align-flex-start {align-items:flex-start;}
 
+.d-none {display:none!important;}
 @MEDIA print {
 	.print_debug {display:none;}
 }

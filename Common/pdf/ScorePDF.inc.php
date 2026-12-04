@@ -18,6 +18,7 @@ class ScorePDF extends IanseoPdf {
 	var $PrintTotalCols, $LastUpdate;
 	var $BottomImage=true;
     var $NoTensOnlyX = false;
+    var $PreviousDistSummary = false;
     var $ScoreQrPersonal = false;
     var $PrintJudgeNotes = true;
     var $ScoreCellHeight = 0;
@@ -106,7 +107,11 @@ class ScorePDF extends IanseoPdf {
 
 	function NoTensOnlyX() {
 		$this->NoTensOnlyX = true;
-		//$this->setPrintFooter(true);
+		$this->setPrintFooter(true);
+	}
+
+	function PreviousDistSummary() {
+        $this->PreviousDistSummary = true;
 	}
 
 // NEW DRAW SCORE
@@ -197,7 +202,7 @@ class ScorePDF extends IanseoPdf {
 		}
 
 		$ExtraRows=3;
-		if($this->NoTensOnlyX) {
+		if($this->PreviousDistSummary) {
 			$ExtraRows=(2+($Distance ? $Distance : 1)) ;
 		}
 
@@ -305,7 +310,7 @@ class ScorePDF extends IanseoPdf {
 		$TotalCellW=($this->PrintTotalCols ? 1 : 1.4)*$CellW;
 		$XNineW=(($this->NoTensOnlyX or $prnGolds==$prnXNine) ? 1.4 : 0.7)*$CellW;
 
-		if($this->NoTensOnlyX) {
+		if($this->PreviousDistSummary) {
 			$TopOffset+=$CellH/2;
 			if(!empty($Distance) and $Distance>1) {
 				// prints previous distances
@@ -313,7 +318,7 @@ class ScorePDF extends IanseoPdf {
 					$this->SetXY($TopX + $ArCellW*$NumArrow, $TopY+$TopOffset);
 					$this->Cell($TotalCellW + $EndNumCellW, $CellH, get_text('FlightsDistTotal', 'Tournament', $Data['D'.$i]??''),0,0,'R',0);
 					$this->Cell($TotalCellW, $CellH,($Data['QuD'.$i] ?? ''),1,0,'C',0);
-					$this->Cell($XNineW, $CellH,($Data['QuXD'.$i] ?? ''),1,1,'C',0);
+					$this->Cell($XNineW, $CellH,($Data['QuGD'.$i] ?? ($Data['QuXD'.$i]??'')),1,1,'C',0);
 					$TopOffset+=$CellH;
 				}
 			}
@@ -345,10 +350,13 @@ class ScorePDF extends IanseoPdf {
 			$this->Cell($CellW*1.1,$CellH*0.5, (get_text('Total')),1,0,'C',1);
 			$this->SetFillColor(0xE8,0xE8,0xE8);
 		}
-		if(!($this->NoTensOnlyX or $prnGolds==$prnXNine)) {
+		if(($this->NoTensOnlyX or $prnGolds==$prnXNine)) {
+            $this->Cell($XNineW,$CellH*0.5, ($prnGolds ?? $prnXNine),1,0,'C',1);
+        } else {
 			$this->Cell($XNineW,$CellH*0.5, ($prnGolds),1,0,'C',1);
+            $this->Cell($XNineW,$CellH*0.5, ($prnXNine),1,1,'C',1);
 		}
-		$this->Cell($XNineW,$CellH*0.5, ($prnXNine),1,1,'C',1);
+
 
 // 		DISTANZA => $Data["CurDist"];
 		//RIGHE DELLO SCORE
@@ -421,10 +429,13 @@ class ScorePDF extends IanseoPdf {
 				$this->SetFillColor(0xE8,0xE8,0xE8);
 			}
 			$this->SetFont($this->FontStd,'',$StdFontSmall);
-			if(!($this->NoTensOnlyX or $prnGolds==$prnXNine)) {
+			if(($this->NoTensOnlyX or $prnGolds==$prnXNine)) {
+                $this->Cell($XNineW, $CellH,(empty($Data['Arr'.$Distance]) || !$ScoreEndGold ? (empty($Data['Arr'.$Distance]) || !$ScoreEndXnine ? '' : $ScoreEndXnine) : $ScoreEndGold),1,0,'C',0);
+            } else {
 				$this->Cell($XNineW, $CellH,(empty($Data['Arr'.$Distance]) || !$ScoreEndGold ? '' : $ScoreEndGold),1,0,'C',0);
+                $this->Cell($XNineW, $CellH,(empty($Data['Arr'.$Distance]) || !$ScoreEndXnine ? '' : $ScoreEndXnine),1,1,'C',0);
 			}
-			$this->Cell($XNineW, $CellH,(empty($Data['Arr'.$Distance]) || !$ScoreEndXnine ? '' : $ScoreEndXnine),1,1,'C',0);
+
 
 			if(!empty($Data['isField']) and $End>$ArrowEnds[$Event][$CurDist]['totEnds']) {
 				$End=1;
@@ -472,7 +483,7 @@ class ScorePDF extends IanseoPdf {
 		}
 		$this->SetFont($this->FontStd,'B',9);
 		if(!($this->NoTensOnlyX or $prnGolds==$prnXNine)) {
-			$this->Cell($XNineW,$CellH,(($StopFillingtotals OR empty($Data['Arr'.$Distance])) ? '' : $ScoreGold),1,0,'C',0);
+			$this->Cell($XNineW,$CellH,(($StopFillingtotals OR empty($Data['Arr'.$Distance])) ? '' : ($ScoreGold ?? $ScoreXnine)),1,0,'C',0);
 			if($this->FillWithArrows && $ErScoreGold) {
 				$this->Line($x1 = $this->getx() - 0.7*$CellW, $y1=$this->gety()+$CellH, $x1+0.7*$CellW, $y1-$CellH);
 			}
@@ -482,14 +493,14 @@ class ScorePDF extends IanseoPdf {
 			$this->Line($x1 = $this->getx() - 0.7*$CellW, $y1=$this->gety()+$CellH, $x1+0.7*$CellW, $y1-$CellH);
 		}
 
-		if(($this->NoTensOnlyX) and !empty($Distance) and $Distance>1) {
+		if(($this->PreviousDistSummary) and !empty($Distance) and $Distance>1) {
 			$this->ln();
 			// prints Grand Total
 			$Tot=0;
 			$TotX=0;
 			for($i=1; $i<=$Distance; $i++) {
 				$Tot+=$Data['QuD'.$i]??0;
-				$TotX+=$Data['QuXD'.$i]??0;
+				$TotX+=($prnGolds? ($Data['QuGD'.$i]??0) : ($Data['QuXD'.$i]??0));
 			}
 			$this->SetX($TopX + $ArCellW*$NumArrow);
 			$this->Cell($TotalCellW + $EndNumCellW, $CellH, get_text('RunningTotal', 'Tournament', ($Data['D'.$i] ?? '')),0,0,'R',0);
@@ -510,10 +521,12 @@ class ScorePDF extends IanseoPdf {
 				$this->Cell(1.1*$CellW,$CellH,'',0,0,'C',0);
 			}
 			$this->SetFont($this->FontStd,'B',9);
-			if(!($this->NoTensOnlyX or $prnGolds==$prnXNine)) {
+			if(($this->NoTensOnlyX or $prnGolds==$prnXNine)) {
+                $this->Cell($XNineW,$CellH, ($Data["QuGD{$Distance}"] ?? ($Data["QuXD{$Distance}"] ?? '')),1,0,'C',0);
+            } else {
 				$this->Cell($XNineW,$CellH, ($Data["QuGD{$Distance}"] ?? ''),1,0,'C',0);
+                $this->Cell($XNineW,$CellH, ($Data["QuXD{$Distance}"] ?? ''),1,0,'C',0);
 			}
-			$this->Cell($XNineW,$CellH, ($Data["QuXD{$Distance}"] ?? ''),1,0,'C',0);
 		}
 
 		// Collect Dob and Email
@@ -941,7 +954,7 @@ class ScorePDF extends IanseoPdf {
                 if($this->FillWithArrows) {
                     $ArValue=DecodeFromLetter(substr($Data["Arr".$CurDist], (($TargetNo-1)%($FlipEnd))*$NumArrow+$j, 1));
                     if(!trim($ArValue)) {
-                        $FillWithArrows=false;
+                        //$FillWithArrows=false;
                     }
                 }
 				$this->Cell($ArCellW,$CellH, $ArValue, 1, 0, 'C', 0);
@@ -958,7 +971,7 @@ class ScorePDF extends IanseoPdf {
 			if($NumArrow>1) {
 				$this->Cell($TotalCellW,$CellH,($FillWithArrows ? $ScoreEndTotal : ''),1,0,'C',0);
 			}
-			$this->Cell($TotalCellW,$CellH,(($FillWithArrows && $Data["Arr".$CurDist]) ? $ScoreTotal : ''),1,0,'C',0);
+			$this->Cell($TotalCellW,$CellH,(($FillWithArrows && $Data["Arr".$CurDist] && $ScoreEndTotal) ? $ScoreTotal : ''),1,0,'C',0);
 			if($this->PrintTotalCols) {
 				$this->SetFillColor(0xFF,0xE8,0xE8);
 				$this->Cell($TotalCellW,$CellH,($Data['Arr'.$CurDist] == "" ? '' : $ScoreTotal + $Data['Tot'.$CurDist]),1,0,'C',1);
@@ -1089,7 +1102,7 @@ class ScorePDF extends IanseoPdf {
                     if($this->FillWithArrows) {
                         $ArValue=DecodeFromLetter(substr($Data["Arr".$CurDist], (($TargetNo-1)%($FlipEnd))*$NumArrow+$j, 1));
                         if(!trim($ArValue)) {
-                            $FillWithArrows=false;
+                            //$FillWithArrows=false;
                         }
                     }
                     $this->Cell($ArCellW,$CellH, $ArValue, 1, 0, 'C', 0);
@@ -1106,7 +1119,7 @@ class ScorePDF extends IanseoPdf {
                 if($NumArrow>1) {
                     $this->Cell($TotalCellW, $CellH, ($FillWithArrows ? $ScoreEndTotal : ''), 1, 0, 'C', 0);
                 }
-                $this->Cell($TotalCellW,$CellH,(($FillWithArrows && $Data["Arr".$CurDist]) ? ($this->IsRedding ? $Data['Tot'.$CurDist] : $ScoreTotal) : ''),1,0,'C',0);
+                $this->Cell($TotalCellW,$CellH,(($FillWithArrows && $Data["Arr".$CurDist] && $ScoreEndTotal) ? ($this->IsRedding ? $Data['Tot'.$CurDist] : $ScoreTotal) : ''),1,0,'C',0);
                 if($this->PrintTotalCols) {
                     $this->SetFillColor(0xFF,0xE8,0xE8);
                     $this->Cell($TotalCellW,$CellH,($Data['Arr'.$CurDist] == "" ? '' : $ScoreTotal + $Data['Tot'.$CurDist]),1,0,'C',1);

@@ -349,7 +349,7 @@ function getStartListQuery($ORIS=false, $Event='', $Elim=false, $Filled=false, $
 				concat(DvMajVersion, '.', DvMinVersion) as DocVersion, date_format(DvPrintDateTime, '%e %b %Y %H:%i UTC') as DocVersionDate,
 				DvNotes as DocNotes,
 				ifnull(RankRanking, '') as Ranking, Season, Personal, EnTimestamp
-			 FROM ($atSql) at 
+			 FROM ($atSql) `at` 
 			 INNER JOIN Session ON FullTgtSession=SesOrder AND SesType='Q' 
 			 LEFT JOIN DocumentVersions on SesTournament=DvTournament AND DvFile = 'TGT' 
 			 LEFT JOIN 
@@ -679,8 +679,9 @@ function getStartListCountryQuery($ORIS=false, $Athletes=false, $orderByName=fal
 				IFNULL(EvCode,CONCAT(TRIM(EnDivision),TRIM(EnClass))) as EventCode, EnCode as Bib,
 				concat(upper(EnFirstName), ' ', EnName) AS Athlete, DATE_FORMAT(EnDob,'%d %b %Y') as DOB, QuSession AS Session, CONCAT(QuTarget,QuLetter) AS TargetNo,
 				upper(CoCode) AS NationCode, upper(CoName) AS Nation, if(CoNameComplete!='', CoNameComplete, CoName) AS NationComplete,
-				IFNULL(GROUP_CONCAT(EvEventName SEPARATOR ', '), if(DivAthlete and ClAthlete, CONCAT('|',DivDescription, '| |', ClDescription), ClDescription)) as EventName,
-				IFNULL(GROUP_CONCAT(DISTINCT RankRanking order by EvProgr SEPARATOR ', '), '') as Ranking,
+				coalesce(GROUP_CONCAT(if(EvTeamEvent=0,EvEventName,null) SEPARATOR ', '), if(DivAthlete and ClAthlete, CONCAT('|',DivDescription, '| |', ClDescription), ClDescription)) as EventName,
+				coalesce(GROUP_CONCAT(distinct RI.RankRanking SEPARATOR ', '), '') as Ranking,
+				coalesce(GROUP_CONCAT(distinct if(EvTeamEvent, concat_ws('/|/', EvProgr, RT.RankRanking, EvEventName), null) order by EvProgr SEPARATOR '§§§'), '') as TeamRanking,
 				cNumber, PhPhoto is not null as HasPhoto, EnBadgePrinted>0 as HasAccreditation, PhToRetake, PhEnId, 
 				concat(DvMajVersion, '.', DvMinVersion) as DocVersion,
 				date_format(DvPrintDateTime, '%e %b %Y %H:%i UTC') as DocVersionDate,
@@ -688,31 +689,40 @@ function getStartListCountryQuery($ORIS=false, $Athletes=false, $orderByName=fal
 				EnTimestamp
 			FROM Entries AS e
 			INNER JOIN Countries AS c ON e.EnCountry=c.CoId AND e.EnTournament=c.CoTournament
-			INNER JOIN Qualifications AS q ON e.EnId=q.QuId
 			INNER JOIN (
 				SELECT EnCountry AS cCode, COUNT(EnId) AS cNumber FROM `Entries`
 				WHERE EnTournament=" . StrSafe_DB($_SESSION['TourId']) . " GROUP BY EnCountry
 				) as sqy ON e.EnCountry=sqy.cCode
 			inner join Tournament on EnTournament=ToId
-			LEFT JOIN Individuals on IndId=EnId AND EnTournament=IndTournament
-			left join Events on EvCode=IndEvent and EvTournament=EnTournament and EvTeamEvent=0
-			left JOIN Divisions ON TRIM(EnDivision)=TRIM(DivId) AND EnTournament=DivTournament
-			left JOIN Classes ON TRIM(EnClass)=TRIM(ClId) AND EnTournament=ClTournament
-			LEFT JOIN Session on EnTournament=SesTournament and SesType='Q' and SesOrder=QuSession
+			inner JOIN Divisions ON EnDivision=DivId AND EnTournament=DivTournament
+			inner JOIN Classes ON EnClass=ClId AND EnTournament=ClTournament
+			left JOIN Qualifications AS q ON e.EnId=q.QuId
+			left JOIN Session on EnTournament=SesTournament and SesType='Q' and SesOrder=QuSession
+			LEFT JOIN (
+				select IndId as EliEntry, IndEvent as EliEvent, 0 as EliTeam
+				from Individuals
+				where IndTournament={$_SESSION['TourId']}
+				    UNION
+				select TecId as EliEntry, TecEvent as EliEvent, 1 as EliTeam
+				from TeamEligibleComponent
+				where TecTournament={$_SESSION['TourId']}
+				) Eligible on EliEntry=EnId
+            left join Events on EvCode=EliEvent and EvTeamEvent=EliTeam and EvTournament=EnTournament
 			LEFT JOIN Photos ON PhEnId=EnId
 			LEFT JOIN ExtraData edmail ON edmail.EdId=EnId and edmail.EdType='E'
 			LEFT JOIN ExtraData edbib ON edbib.EdId=EnId and edbib.EdType='Z' and edbib.EdExtra!=''
 			LEFT JOIN DocumentVersions on EnTournament=DvTournament AND DvFile = 'EN'
-			LEFT JOIN Rankings on EnTournament=RankTournament and RankEvent=IF(EvWaCategory!='',EvWaCategory,EvCode) and RankTeam=0 and EnCode=RankCode and ToIocCode='FITA' and EnIocCode in ('', 'FITA') and RankIocCode='FITA'
+			LEFT JOIN Rankings as RI on EnTournament=RI.RankTournament and RI.RankEvent=IF(EvWaCategory!='',EvWaCategory,EvCode) and RI.RankTeam=0 and EnCode=RI.RankCode and ToIocCode='FITA' and EnIocCode in ('', 'FITA') and RI.RankIocCode='FITA'
+			LEFT JOIN Rankings as RT on EnTournament=RT.RankTournament and RT.RankEvent=IF(EvWaCategory!='',EvWaCategory,EvCode) and RT.RankTeam=1 and c.CoCode=RT.RankCode and ToIocCode='FITA' and EnIocCode in ('', 'FITA') and RT.RankIocCode='FITA'
 			WHERE EnTournament = " . intval($_SESSION['TourId']);
 		if($Athletes) {
 			$MyQuery.= " AND EnAthlete=1 ";
 		}
 
 		if($Events) {
-			$MyQuery .= " AND IndEvent in (" . implode(',', StrSafe_DB($Events)) . ") ";
+			$MyQuery .= " AND EliEvent in (" . implode(',', StrSafe_DB($Events)) . ") ";
 		} elseif(isset($_REQUEST["Event"])) {
-			$MyQuery .= " AND IndEvent LIKE " . StrSafe_DB($_REQUEST["Event"]) . " ";
+			$MyQuery .= " AND EliEvent LIKE " . StrSafe_DB($_REQUEST["Event"]) . " ";
 		}
 
 		if($Sessions) {
@@ -1189,92 +1199,206 @@ function getStartListAlphaQuery($ORIS=false, $Athlete=false) {
 }
 
 function getStartListCategoryQuery($ORIS=false, $orderByTeam=0, $Events=array()) {
-	$TmpWhere="";
-	if(isset($_REQUEST["ArcherCategories"]) && preg_match("/^[,0-9A-Z]*$/i",str_replace(" ","",$_REQUEST["ArcherCategories"]))) {
-		foreach(explode(",",$_REQUEST["ArcherCategories"]) as $Value) {
-			$TmpWhere .= "CONCAT(`EnDivision`,`EnClass`) LIKE " . StrSafe_DB(stripslashes(trim($Value)) . "%") . " OR ";
-		}
-		$TmpWhere = substr($TmpWhere,0,-3);
-	}
-	if($Events) {
-		$TmpWhere=" `EvCode` in (".implode(',', StrSafe_DB($Events)).") ";
-	}
-
-//	$Collation = ($_SESSION['TourCollation'] ? "COLLATE utf8_{$_SESSION['TourCollation']}_ci" : '');
-	$Collation = '';
-
-	$MyQuery = "SELECT distinct
-			" . ($ORIS ? ' `EvCode` as `EventCode` ' :" IFNULL(`EvCode`,CONCAT(TRIM(`EnDivision`),TRIM(`EnClass`))) as `EventCode`") . ", 
-			`SesName`, 
-			`EnCode` as `Bib`, 
-			concat(upper(`EnFirstName` $Collation), ' ', `EnName` $Collation) AS `Athlete`, 
-			`QuSession` AS `Session`, 
-			CONCAT(QuTarget,QuLetter) AS `TargetNo`, 
-			EnSubTeam as NationSubTeam,
-			case `EvTeamCreationMode`
-				when 0 then upper(c.`CoCode`) 
-				when 1 then upper(c2.`CoCode`) 
-				when 2 then upper(c3.`CoCode`) 
+    if($ORIS) {
+        // this list retrieval is now completely different and based on Individuals and Teams directly
+        $MyQuery = "SELECT distinct
+			EvCode as EventCode, 
+			EvTeamEvent as IsTeam,
+			EvMixedTeam as IsMixedTeam,
+			SesName, 
+			EnId as Id,
+			EnCode as Bib, 
+			if(EnSex,'F','M') as EnGender,
+			concat(upper(EnFirstName), ' ', EnName) AS Athlete, 
+			QuSession AS Session, 
+			concat(QuTarget,Quletter) AS TargetNo, 
+            case EvTeamCreationMode
+				when 0 then if(e.EnCountry2=0,e.EnCountry,e.EnCountry2) 
+                when 1 then e.EnCountry 
+				when 2 then e.EnCountry2 
+				when 3 then e.EnCountry3 
+				else e.EnCountry 
+			end as NationId,
+			case EvTeamCreationMode
+				when 0 then upper(IFNULL(c2.CoCode,c.CoCode))
+			    when 1 then upper(c.CoCode) 
+				when 2 then upper(c2.CoCode) 
+				when 3 then upper(c3.CoCode) 
 				else upper(c.CoCode) 
-			end as `NationCode`,
-			case `EvTeamCreationMode`
-				when 0 then upper(c.`CoName`) 
-				when 1 then upper(c2.`CoName`) 
-				when 2 then upper(c3.`CoName`) 
-				else upper(c.`CoName`) 
-			end as `Nation`,
-			upper(c2.`CoCode`) AS `NationCode2`, 
-			upper(c2.`CoName`) AS `Nation2`, 
-			upper(c3.`CoCode`) AS `NationCode3`, 
-			upper(c3.`CoName`) AS `Nation3`, 
-			`DivDescription`, 
-			`ClDescription`, 
-			`EnSubTeam`, 
-			`EnClass` AS `ClassCode`, 
-			`EnDivision` AS `DivCode`, 
-			`DivAthlete` and `ClAthlete` as `IsAthlete`, 
-			`EnAgeClass` as `AgeClass`, 
-			`EnSubClass` as `SubClass`, 
-			`EnStatus` as `Status`, 
-			`EnIndClEvent` AS `IC`, 
-			`EnTeamClEvent` AS `TC`, 
-			`EnIndFEvent` AS `IF`, 
-			`EnTeamFEvent` as `TF`, 
-			`EnTeamMixEvent` as `TM`, 
-			`EvCode`, 
-			DATE_FORMAT(`EnDob`,'%d %b %Y') as `DOB`, 
-			IFNULL(GROUP_CONCAT(`EvEventName` order by `EvProgr` SEPARATOR ', '),CONCAT('|',`DivDescription`, '| |', `ClDescription`)) as `EventName` , 
-			`TfName`, 
-			`cNumber`, `EnTimestamp`,
-			ifnull(GROUP_CONCAT(RankRanking order by EvProgr SEPARATOR ', '), '') as Ranking
-		FROM `Entries` AS e
-		INNER JOIN `Tournament` on `EnTournament`=`ToId`
-		INNER JOIN `Qualifications` AS q ON e.`EnId`=q.`QuId` 
-		LEFT JOIN `Individuals` on `IndId`=`EnId` AND `EnTournament`=`IndTournament` 
-		LEFT JOIN `Events` AS ec ON `EvTeamEvent`=0 AND `EvTournament`=`EnTournament` AND `IndEvent`=`EvCode` and `EvCodeParent`=''
-		LEFT JOIN `Divisions` ON TRIM(`EnDivision`)=TRIM(`DivId`) AND `EnTournament`=`DivTournament` 
-		LEFT JOIN `Classes` ON TRIM(`EnClass`)=TRIM(`ClId`) AND `EnTournament`=`ClTournament` 
-		LEFT JOIN `Countries` AS c ON e.`EnCountry`=c.`CoId` AND e.`EnTournament`=c.`CoTournament` 
-		LEFT JOIN `Countries` AS c2 ON e.`EnCountry2`=c2.`CoId` AND e.`EnTournament`=c2.`CoTournament` 
-		LEFT JOIN `Countries` AS c3 ON e.`EnCountry3`=c3.`CoId` AND e.`EnTournament`=c3.`CoTournament`
+			end as NationCode,
+			case EvTeamCreationMode
+			    when 0 then upper(IFNULL(c2.CoName,c.CoName))
+				when 1 then upper(c.CoName) 
+				when 2 then upper(c2.CoName) 
+				when 3 then upper(c3.CoName) 
+				else upper(c.CoName) 
+			end as Nation,
+			upper(c2.CoCode) AS NationCode2, 
+			upper(c2.CoName) AS Nation2, 
+			upper(c3.CoCode) AS NationCode3, 
+			upper(c3.CoName) AS Nation3, 
+            IF(TeSubTeam!=0, (CASE WHEN EnSubTeam=0 AND COUNT(TeSubTeam)=1 THEN '' ELSE GROUP_CONCAT(distinct TeSubTeam) END),'') as NationSubTeam,
+			DivDescription, 
+			ClDescription, 
+			EnSubTeam, 
+			EnClass AS ClassCode, 
+			EnDivision AS DivCode, 
+			DivAthlete and ClAthlete as IsAthlete, 
+			EnAgeClass as AgeClass, 
+			EnSubClass as SubClass, 
+			EnStatus as Status, 
+			EnIndClEvent AS `IC`, 
+			EnTeamClEvent AS `TC`, 
+			EnIndFEvent AS `IF`, 
+			EnTeamFEvent as `TF`, 
+			EnTeamMixEvent as `TM`, 
+			EvCode, 
+			DATE_FORMAT(EnDob,'%d %b %Y') as DOB, 
+			EvEventName as EventName , 
+			TfName, cNumber, EnTimestamp, 
+			RI.RankRanking as Ranking,
+			RT.RankRanking as TeamRanking
+		from `Events`
+		inner JOIN (
+		    select IndId as EpEntry, IndEvent as EpEvent, 0 as EpTeam 
+		    	from Individuals
+		    	where IndTournament={$_SESSION['TourId']}
+			union
+			select TecId as EpEntry, TecEvent as EpEvent, 1 as EpTeam 
+				from TeamEligibleComponent
+		    	where TecTournament={$_SESSION['TourId']}
+		) Participations on EpEvent=EvCode and EpTeam=EvTeamEvent 
+		inner join Entries AS e on EnId=EpEntry and EnAthlete=1 and EnTournament = {$_SESSION['TourId']}
+		INNER JOIN Tournament on EnTournament=ToId
+		INNER JOIN Qualifications AS q ON e.EnId=q.QuId 
+		inner JOIN Divisions ON EnDivision=DivId AND EnTournament=DivTournament 
+		inner JOIN Classes ON EnClass=ClId AND EnTournament=ClTournament 
+		inner JOIN Countries AS c ON e.EnCountry=c.CoId AND e.EnTournament=c.CoTournament
+		LEFT JOIN Countries AS c2 ON e.EnCountry2=c2.CoId AND e.EnTournament=c2.CoTournament 
+		LEFT JOIN Countries AS c3 ON e.EnCountry3=c3.CoId AND e.EnTournament=c3.CoTournament
+    
 		LEFT JOIN ( 
-			SELECT `EnCountry` AS `cCode`, COUNT(`EnId`) AS `cNumber`, `IndEvent` as `cEvent` FROM `Entries` inner join `Individuals` on `EnId`=`IndId` and `IndTournament`={$_SESSION['TourId']} 
-			WHERE `EnTournament`={$_SESSION['TourId']} GROUP BY `EnCountry`, `IndEvent` 
-			) as sqy ON e.`EnCountry`=sqy.`cCode` and `IndEvent`=`cEvent` 
-		LEFT JOIN `Session` on `EnTournament`=`SesTournament` and `SesType`='Q' and `SesOrder`=`QuSession` 
-		LEFT JOIN `TargetFaces` ON `EnTournament`=`TfTournament` AND `EnTargetFace`=`TfId`
-		LEFT JOIN `Rankings` on `EnTournament`=`RankTournament` and `RankEvent`=IF(`EvWaCategory`!='',`EvWaCategory`,`EvCode`) and `RankTeam`=0 and `EnCode`=`RankCode` and `ToIocCode`='FITA' and `EnIocCode` in ('', 'FITA') and `RankIocCode`='FITA' 
-		WHERE ".($ORIS ? '`EvCode` is not null and ' : '')." `EnAthlete`=1 and `EnTournament` = " . StrSafe_DB($_SESSION['TourId']) ;
-	if(isset($_REQUEST["Session"]) and is_numeric($_REQUEST["Session"])) $MyQuery .= " AND `QuSession` = " . StrSafe_DB($_REQUEST["Session"]) ;
-	if($TmpWhere) $MyQuery .= " AND (" . $TmpWhere . ")";
-	$MyQuery.= " GROUP BY `EventCode`, `SesName`, `Bib`, `Athlete`, `Session`, `TargetNo`, `NationCode`, `Nation`, `NationCode2`, `Nation2`, `NationCode3`, `Nation3`,
-		`DivDescription`, `ClDescription`, `EnSubTeam`, `ClassCode`, `DivCode`, `IsAthlete`, `AgeClass`, `SubClass`, `Status`, `IC`, `TC`, `IF`, `TF`, `TM`,
-			`DOB`, `TfName` ";
-	if(empty($_REQUEST['byTarget'])) {
-		$MyQuery.= " ORDER BY ".($ORIS ? '`EvProgr`, `NationCode`' : '`EventCode`').", " . ($orderByTeam ? ($orderByTeam==1 ? " `NationCode`, ":"`Nation`, "):"") . " `Athlete`, `TargetNo` ";
-	} else {
-		$MyQuery.= " ORDER BY `EvProgr`, `TargetNo` ";
-	}
+			SELECT EnCountry AS cCode, COUNT(EnId) AS cNumber, IndEvent as cEvent, 0 as cTeamEvent 
+			FROM `Entries` 
+			inner join Individuals on EnId=IndId and IndTournament=EnTournament 
+			WHERE EnTournament={$_SESSION['TourId']} 
+			GROUP BY EnCountry, IndEvent 
+				union
+			SELECT (case EvTeamCreationMode when 0 then if(EnCountry2=0,EnCountry,EnCountry2) when 1 then EnCountry when 2 then EnCountry2 when 3 then EnCountry3  else EnCountry end) AS cCode, COUNT(EnId) AS cNumber, TecEvent as cEvent, 1 as cTeamEvent 
+			FROM `Entries` 
+			inner join TeamEligibleComponent on EnId=TecId and TecTournament=EnTournament 
+			INNER JOIN Events on EvCode=TecEvent and EvTournament=EnTournament
+			WHERE EnTournament={$_SESSION['TourId']} 
+			GROUP BY TecCoId, TecEvent 
+			) as sqy ON (case EvTeamCreationMode when 0 then if(EnCountry2=0,EnCountry,EnCountry2) when 1 then EnCountry when 2 then EnCountry2 when 3 then EnCountry3  else EnCountry end)=sqy.cCode and EvCode=cEvent and EvTeamEvent=cTeamEvent
+        LEFT JOIN Teams on cCode=TeCoId and TeEvent=EvCode and TeFinEvent=1 and e.EnTournament=TeTournament and IF(EnSubTeam=0,TeSubTeam,EnSubTeam)=TeSubTeam
+		LEFT JOIN Session on EnTournament=SesTournament and SesType='Q' and SesOrder=QuSession 
+		LEFT JOIN TargetFaces ON EnTournament=TfTournament AND EnTargetFace=TfId
+		LEFT JOIN Rankings RI on EnTournament=RI.RankTournament and RI.RankEvent=IF(EvWaCategory!='',EvWaCategory,EvCode) and RI.RankTeam=0 and EnCode=RI.RankCode and ToIocCode='FITA' and EnIocCode in ('', 'FITA') and RI.RankIocCode='FITA' 
+		LEFT JOIN Rankings RT on EnTournament=RT.RankTournament and RT.RankEvent=IF(EvWaCategory!='',EvWaCategory,EvCode) and RT.RankTeam=1 and c.CoCode=RT.RankCode and ToIocCode='FITA' and EnIocCode in ('', 'FITA') and RT.RankIocCode='FITA' 
+		WHERE EvCodeParent='' and EvTournament = {$_SESSION['TourId']} ";
+        if(isset($_REQUEST["Session"]) and is_numeric($_REQUEST["Session"])) {
+            $MyQuery .= " AND QuSession = " . StrSafe_DB($_REQUEST["Session"]) ;
+        }
+        if($Events) {
+            $MyQuery .= " AND concat(EvTeamEvent,EvCode) in (" . implode(",", StrSafe_DB($Events)) . ")";
+        }
+        $MyQuery.= " GROUP BY EvTeamEvent, EventCode, SesName, Bib, Athlete, Session, TargetNo, NationCode, NationCode2, NationCode3, 
+			EnSubTeam, ClassCode, DivCode, IsAthlete, AgeClass, SubClass, Status, `IC`, `TC`, `IF`, `TF`, `TM`,
+			DOB, TfName
+			Order by EvTeamEvent, EvProgr";
+        if(empty($_REQUEST['byTarget'])) {
+            $MyQuery.= ", EvProgr, NationCode, NationSubTeam, EnSex desc, Athlete, TargetNo ";
+        } else {
+            $MyQuery.=', TargetNo';
+        }
+    } else {
+        $TmpWhere="";
+        if(isset($_REQUEST["ArcherCategories"]) && preg_match("/^[,0-9A-Z]*$/i",str_replace(" ","",$_REQUEST["ArcherCategories"]))) {
+            foreach(explode(",",$_REQUEST["ArcherCategories"]) as $Value) {
+                $TmpWhere .= "CONCAT(EnDivision,EnClass) LIKE " . StrSafe_DB(stripslashes(trim($Value)) . "%") . " OR ";
+            }
+            $TmpWhere = substr($TmpWhere,0,-3);
+        }
+        if($Events) {
+            $TmpWhere=" EvCode in (".implode(',', StrSafe_DB($Events)).") ";
+        }
+
+        $MyQuery = "SELECT distinct
+			IFNULL(EvCode,CONCAT(TRIM(EnDivision),TRIM(EnClass))) as EventCode, 
+			SesName, 
+			EnId as Id,
+			EnCode as Bib, 
+			concat(upper(EnFirstName), ' ', EnName) AS Athlete, 
+			QuSession AS Session, 
+			CONCAT(QuTarget,QuLetter) AS TargetNo, 
+			case EvTeamCreationMode
+				when 0 then upper(IFNULL(c2.CoCode,c.CoCode))
+				when 1 then upper(c.CoCode) 
+				when 2 then upper(c2.CoCode) 
+				when 3 then upper(c3.CoCode) 
+				else upper(c.CoCode) 
+			end as NationCode,
+			case EvTeamCreationMode
+			    when 0 then upper(IFNULL(c2.CoName,c.CoName))
+				when 1 then upper(c.CoName) 
+				when 2 then upper(c2.CoName) 
+				when 3 then upper(c3.CoName) 
+				else upper(c.CoName) 
+			end as Nation,
+			upper(c2.CoCode) AS NationCode2, 
+			upper(c2.CoName) AS Nation2, 
+			upper(c3.CoCode) AS NationCode3, 
+			upper(c3.CoName) AS Nation3, 
+			DivDescription, 
+			ClDescription, 
+			EnSubTeam, 
+			EnClass AS ClassCode, 
+			EnDivision AS DivCode, 
+			DivAthlete and ClAthlete as IsAthlete, 
+			EnAgeClass as AgeClass, 
+			EnSubClass as SubClass, 
+			EnStatus as Status, 
+			EnIndClEvent AS `IC`, 
+			EnTeamClEvent AS `TC`, 
+			EnIndFEvent AS `IF`, 
+			EnTeamFEvent as `TF`, 
+			EnTeamMixEvent as `TM`, 
+			EvCode, 
+            coalesce(EvTeamEvent,0) as IsTeam, coalesce(EvMixedTeam,0) as IsMixedTeam,
+			DATE_FORMAT(EnDob,'%d %b %Y') as DOB, 
+			IFNULL(GROUP_CONCAT(EvEventName order by EvProgr SEPARATOR ', '),CONCAT('|',DivDescription, '| |', ClDescription)) as EventName , 
+			TfName, cNumber, EnTimestamp, 
+			ifnull(GROUP_CONCAT(RankRanking order by EvProgr SEPARATOR ', '), '') as Ranking
+		FROM Entries AS e
+		INNER JOIN Tournament on EnTournament=ToId
+		INNER JOIN Qualifications AS q ON e.EnId=q.QuId 
+		LEFT JOIN Individuals on IndId=EnId AND EnTournament=IndTournament 
+		LEFT JOIN Events AS ec ON EvTeamEvent=0 AND EvTournament=EnTournament AND IndEvent=EvCode and EvCodeParent=''
+		LEFT JOIN Divisions ON TRIM(EnDivision)=TRIM(DivId) AND EnTournament=DivTournament 
+		LEFT JOIN Classes ON TRIM(EnClass)=TRIM(ClId) AND EnTournament=ClTournament 
+		LEFT JOIN Countries AS c ON e.EnCountry=c.CoId AND e.EnTournament=c.CoTournament 
+		LEFT JOIN Countries AS c2 ON e.EnCountry2=c2.CoId AND e.EnTournament=c2.CoTournament 
+		LEFT JOIN Countries AS c3 ON e.EnCountry3=c3.CoId AND e.EnTournament=c3.CoTournament
+		LEFT JOIN ( 
+			SELECT EnCountry AS cCode, COUNT(EnId) AS cNumber, IndEvent as cEvent FROM `Entries` inner join Individuals on EnId=IndId and IndTournament={$_SESSION['TourId']} 
+			WHERE EnTournament={$_SESSION['TourId']} GROUP BY EnCountry, IndEvent 
+			) as sqy ON e.EnCountry=sqy.cCode and IndEvent=cEvent 
+		LEFT JOIN Session on EnTournament=SesTournament and SesType='Q' and SesOrder=QuSession 
+		LEFT JOIN TargetFaces ON EnTournament=TfTournament AND EnTargetFace=TfId
+		LEFT JOIN Rankings on EnTournament=RankTournament and RankEvent=IF(EvWaCategory!='',EvWaCategory,EvCode) and RankTeam=0 and EnCode=RankCode and ToIocCode='FITA' and EnIocCode in ('', 'FITA') and RankIocCode='FITA' 
+		WHERE ".($ORIS ? 'EvCode is not null and ' : '')." EnAthlete=1 and EnTournament = " . StrSafe_DB($_SESSION['TourId']) ;
+        if(isset($_REQUEST["Session"]) and is_numeric($_REQUEST["Session"])) $MyQuery .= " AND QuSession = " . StrSafe_DB($_REQUEST["Session"]) ;
+        if($TmpWhere) $MyQuery .= " AND (" . $TmpWhere . ")";
+        $MyQuery.= " GROUP BY EventCode, SesName, Bib, Athlete, Session, TargetNo, NationCode, Nation, NationCode2, Nation2, NationCode3, Nation3,
+		DivDescription, ClDescription, EnSubTeam, ClassCode, DivCode, IsAthlete, AgeClass, SubClass, Status, `IC`, `TC`, `IF`, `TF`, `TM`,
+			DOB, TfName ";
+        if(empty($_REQUEST['byTarget'])) {
+            $MyQuery.= " ORDER BY EventCode, " . ($orderByTeam ? ($orderByTeam==1 ? " NationCode, ":"Nation, "):"") . " Athlete, TargetNo ";
+        } else {
+            $MyQuery.= " ORDER BY EvProgr, TargetNo ";
+        }
+    }
 
 	return $MyQuery;
 }

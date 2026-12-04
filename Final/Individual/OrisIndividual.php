@@ -8,16 +8,22 @@ checkFullACL(AclIndividuals, '', AclReadOnly);
 $isCompleteResultBook = true;
 
 if(isset($_REQUEST["IncBrackets"]) AND $_REQUEST["IncBrackets"]==1 AND ($_REQUEST['OrisABD']??'')=='D') {
-	// scorecard!
-	require_once('Common/OrisFunctions.php');
-	require_once('Common/pdf/PdfChunkLoader.php');
-	$PdfData = getBracketsIndividual($_REQUEST['Event']??'', true, false, false, true, false, null, false, false);
+    // scorecard!
+    require_once('Common/OrisFunctions.php');
+    require_once('Common/pdf/PdfChunkLoader.php');
+    $PdfData = getBracketsIndividual($_REQUEST['Event'] ?? '', true, false, false, true, false, null, false, false);
 
-	//$pdf->setOrisCode('', '', true);
-	$pdf = new OrisPDF('C73D', $PdfData->Description);
-	$pdf->SetAutoPageBreak(true,(OrisPDF::bottomMargin+$pdf->extraBottomMargin));
+    //$pdf->setOrisCode('', '', true);
+    $pdf = new OrisPDF('C73D', $PdfData->Description);
+    $pdf->SetAutoPageBreak(true, (OrisPDF::bottomMargin + $pdf->extraBottomMargin));
 
-	include(PdfChunkLoader('OrisScoreIndividual.inc.php'));
+    include(PdfChunkLoader('OrisScoreIndividual.inc.php'));
+} else if(isset($_REQUEST["IncBrackets"]) AND $_REQUEST["IncBrackets"]==1 AND ($_REQUEST['OrisABD']??'')=='92') {
+        require_once('Common/OrisFunctions.php');
+        require_once('Common/pdf/PdfChunkLoader.php');
+        $PdfData=getMedalList(true, 0, $_REQUEST['Event']??'',0,true);
+        $pdf = new OrisPDF('C92A', $PdfData->Description);
+        include(PdfChunkLoader('OrisMedalListByEvent.inc.php'));
 } else {
 	$pdf = new OrisBracketPDF('C75A', 'Result Brackets');
 

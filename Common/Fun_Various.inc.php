@@ -178,67 +178,34 @@ function getLUEChanges($TourId) {
  * @param int $t: torneo, se null prende quello aperto
  * @return mixed: false se ci sono stati errori; un array key=>value con key l'evento e value il numero
  */
-	function calcMaxTeamPerson($e=array(),$write=true,$t=null)
-	{
+	function calcMaxTeamPerson($e=array(),$write=true,$t=null) {
 		$tournament=$t===null ? $_SESSION['TourId'] : $t;
 		$events=array();
-		if (!is_array($e))
-		{
+		if (!is_array($e)) {
 			$events[]=StrSafe_DB($e);
-		}
-		elseif (count($e)>0)
-		{
-			foreach ($e as $ee)
-			{
+		} else if (count($e)>0) {
+			foreach ($e as $ee) {
 				$events[]=StrSafe_DB($ee);
 			}
 		}
 
-
 		$eventsFilter="";
-		if (count($events)>0)
-		{
+		if (count($events)>0) {
 			$eventsFilter=" AND EcCode IN(" . implode(',',$events).") ";
 		}
 
-		$q="
-			SELECT
-				SUM(sqEcNumber) AS q,sqEcCode
-			FROM
-				(
-					SELECT DISTINCT
-						EcCode AS sqEcCode,EcTeamEvent AS sqEcTeamEvent,EcTournament AS sqEcTournament,EcNumber AS sqEcNumber
-					FROM
-						EventClass
-					WHERE
-						EcTournament={$tournament} AND EcTeamEvent<>0 {$eventsFilter}
-				) AS sq
-			GROUP BY sqEcCode
-		";
-		//print $q.'<br><br>';
+		$q="SELECT SUM(EcNumber) as q, EcCode FROM (SELECT distinct EcNumber, EcCode, EcTeamEvent FROM EventClass WHERE EcTournament={$tournament} AND EcTeamEvent<>0 {$eventsFilter}) as sq GROUP BY EcCode";
 		$r=safe_r_sql($q);
 
 		$ret=false;
 
-		if (safe_num_rows($r)>0)
-		{
+		if (safe_num_rows($r)>0) {
 			$ret=array();
-			while ($row=safe_fetch($r))
-			{
-				$ret[]=array('event'=>$row->sqEcCode,'num'=>$row->q);
-
-				if ($write)
-				{
-					$q="
-						UPDATE
-							Events
-						SET
-							EvMaxTeamPerson={$row->q}
-						WHERE
-							EvTournament={$tournament} AND EvTeamEvent=1 AND EvCode='{$row->sqEcCode}'
-					";
-					//print $q.'<br><br>';
-					$rr=safe_w_sql($q);
+			while ($row=safe_fetch($r)) {
+				$ret[]=array('event'=>$row->EcCode,'num'=>($row->q??0));
+				if ($write) {
+					$q="UPDATE Events SET EvMaxTeamPerson=" . ($row->q??0) . " WHERE EvTournament={$tournament} AND EvTeamEvent=1 AND EvCode='{$row->EcCode}'";
+					safe_w_sql($q);
 				}
 			}
 		}

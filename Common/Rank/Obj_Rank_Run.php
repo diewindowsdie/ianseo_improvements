@@ -161,6 +161,7 @@ class Obj_Rank_Run extends Obj_Rank{
 			'bib' => get_text('Code','Tournament'),
 			'session' => get_text('Session'),
 			'target' => get_text('Target'),
+            'targetShort' => get_text('TargetShort','Tournament'),
 			'athlete' => get_text('Athlete'),
 			'familyname' => get_text('FamilyName', 'Tournament'),
 			'givenname' => get_text('Name', 'Tournament'),

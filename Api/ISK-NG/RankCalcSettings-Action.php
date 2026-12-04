@@ -112,7 +112,21 @@ if(!empty($_REQUEST['act'])) {
                         Obj_RankFactory::create('Abs', array('tournament' => $_SESSION['TourId'], 'dist' => $i))->calculate();
                     }
                 }
-                Obj_RankFactory::create('Abs', array('tournament' => $_SESSION['TourId'], 'dist' => 0))->calculate();
+                $absCalcObj = Obj_RankFactory::create('Abs',  array('tournament' => $_SESSION['TourId'], 'dist' => 0));
+                if ($absCalcObj->calculate()) {
+                    foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                        if(!ResetShootoff($e,0,0)) {
+                            $Errore=1;
+                        }
+                        for ($j = 1; $j <= 2; ++$j) {
+                            ResetElimRows($e, $j);
+                        }
+                    }
+                }
+                $q = safe_r_SQL("SELECT EvCode from Events where EvTournament={$_SESSION['TourId']} and EvTeamEvent=0");
+                while($r=safe_fetch($q)) {
+                    runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $r->EvCode, "Team" => 0, "TourId" => $_SESSION['TourId']));
+                }
                 $JSON['msg'] = get_text('CalculateNowDone', 'ISK');
             } else {
                 $JSON['msg'] = get_text('BlockedPhase', 'Tournament');
@@ -121,15 +135,20 @@ if(!empty($_REQUEST['act'])) {
             break;
         case 'doCalcFinTeam':
             if (!IsBlocked(BIT_BLOCK_QUAL)) {
-                $q=safe_r_sql("select ToElabTeam!=127 as MakeTeams from Tournament where ToId={$_SESSION['TourId']}");
-                if($r=safe_fetch($q) and $r->MakeTeams) {
-                    $JSON['error'] = (intval(MakeTeamsAbs(NULL, null, null))!=0);
-                    if ($JSON['error']) {
-                        $JSON['msg'] = get_text('MakeTeamsError', 'Tournament');
-                    } else {
-                        $JSON['msg'] = get_text('CalculateNowDone', 'ISK');
+                $absCalcObj = Obj_RankFactory::create('AbsTeam', array());
+                if ($absCalcObj->calculate()) {
+                    foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                        if(!ResetShootoff($e,1,0)) {
+                            $Errore=1;
+                        }
                     }
-                } else {
+                    foreach ($absCalcObj->getEventsChanged() as $eventAbs) {
+                        runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "Team" => 1, "TourId" => $_SESSION['TourId']));
+                    }
+                    foreach ($absCalcObj->getEventsTeamMemberChanged() as $eventAbs) {
+                        runJack("QRTeamComponentUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "TourId" => $_SESSION['TourId']));
+                    }
+                    $JSON['msg'] = get_text('CalculateNowDone', 'ISK');
                     $JSON['error']=0;
                 }
             } else {

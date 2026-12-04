@@ -154,18 +154,6 @@ if (!IsBlocked(BIT_BLOCK_QUAL))	{
                                 if($_SESSION['TourLocRule']=='LANC') {
                                     CalculateDropWeight($QuId, $G);
                                 }
-
-                                $q = "SELECT DISTINCT EvCode,EvTeamEvent
-                                    FROM Events
-                                    INNER JOIN EventClass ON EvCode=EcCode AND if(EvTeamEvent=0, EcTeamEvent=0, EcTeamEvent>0) AND EcTournament={$_SESSION['TourId']}
-                                    INNER JOIN Entries ON EcDivision=EnDivision AND EcClass=EnClass and if(EcSubClass='', true, EcSubClass=EnSubClass) AND EnId={$QuId}
-                                    WHERE (EvTeamEvent='0' AND EnIndFEvent='1') OR (EvTeamEvent='1' AND EnTeamFEvent+EnTeamMixEvent>0) AND EvTournament={$_SESSION['TourId']}
-                                ";
-                                //print $q;exit;
-                                $Rs = safe_r_sql($q);
-                                while ($row = safe_fetch($Rs)) {
-                                    ResetShootoff($row->EvCode, $row->EvTeamEvent, 0);
-                                }
                             }
 
                             if (empty($_REQUEST["NoRecalc"])) {
@@ -192,57 +180,66 @@ if (!IsBlocked(BIT_BLOCK_QUAL))	{
                                     $Errore = 1;
                                 }
 
-                                if ($Errore == 0) {
-                                    // se non ho errori calcolo la rank globale per l'evento
-                                    if (CalcQualRank(0, $Evento))
-                                        $Errore = 1;
-                                }
-
-                                // eventi di cui calcolare le rank assolute
-                                $events4abs = array();
-                                $q = "SELECT distinct IndEvent FROM Individuals WHERE IndTournament={$_SESSION['TourId']} AND IndId={$QuId}";
-                                $r = safe_r_sql($q);
-
-                                if ($r) {
-                                    while ($tmp = safe_fetch($r)) {
-                                        $events4abs[] = $tmp->IndEvent;
-                                    }
-                                } else {
+                                if (CalcQualRank(0, $Evento)) {
                                     $Errore = 1;
                                 }
 
-                                // rank abs di distanza
-                                if ($Errore == 0 and $events4abs) {
-                                    if (!Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => $Dist))->calculate()) {
+                                if ($MakeTeams AND $Errore==0) {
+                                    // se non ho errori calcolo la rank globale per l'evento
+                                    if (MakeTeams($Societa, $Evento)) {
                                         $Errore = 1;
                                     }
                                 }
 
-                                // rank abs totale
-                                if ($Errore == 0 and $events4abs) {
-                                    if (!Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => 0))->calculate()) {
+                                // Events to recalc ABS ranks
+                                $events4abs = array();
+                                $q = safe_r_sql( "SELECT distinct IndEvent FROM Individuals WHERE IndTournament={$_SESSION['TourId']} AND IndId={$QuId}");
+                                while ($r = safe_fetch($q)) {
+                                    $events4abs[] = $r->IndEvent;
+                                    runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $r->IndEvent, "Team" => 0, "TourId" => $_SESSION['TourId']));
+                                }
+
+                                // rank abs
+                                if (count($events4abs)!=0) {
+                                    if (!Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => $Dist))->calculate()) {
                                         $Errore = 1;
-                                    } else {
-                                        foreach ($events4abs as $eventAbs) {
-                                            runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "Team" => 0, "TourId" => $_SESSION['TourId']));
+                                    }
+                                    $absCalcObj = Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => 0));
+                                    if ($absCalcObj->calculate()) {
+                                        foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                                            if(!ResetShootoff($e,0,0)) {
+                                                $Errore=1;
+                                            }
+                                            for ($j = 1; $j <= 2; ++$j) {
+                                                ResetElimRows($e, $j);
+                                            }
                                         }
                                     }
                                 }
 
-                                if($MakeTeams) {
-                                    if ($Errore == 0) {
-                                        // se non ho errori calcolo le squadre
-                                        if (MakeTeams($Societa, $Category))
-                                            $Errore = 1;
-                                    }
-
-                                    if ($Errore == 0) {
-                                        // se non ho errori calcolo le squadre assolute
-                                        if (MakeTeamsAbs($Societa, $Div, $Cl))
-                                            $Errore = 1;
-                                    }
+                                // Events to recalc ABS ranks TEAM
+                                $events4abs = array();
+                                $q = safe_r_sql( "SELECT distinct TecEvent FROM TeamEligibleComponent WHERE TecTournament={$_SESSION['TourId']} AND TecId={$QuId}");
+                                while ($r = safe_fetch($q)) {
+                                    $events4abs[] = $r->TecEvent;
                                 }
 
+                                if (count($events4abs)!=0) {
+                                    $absCalcObj = Obj_RankFactory::create('AbsTeam', array('events' => $events4abs));
+                                    if ($absCalcObj->calculate()) {
+                                        foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                                            if(!ResetShootoff($e,1,0)) {
+                                                $Errore=1;
+                                            }
+                                        }
+                                        foreach ($absCalcObj->getEventsChanged() as $eventAbs) {
+                                            runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "Team" => 1, "TourId" => $_SESSION['TourId']));
+                                        }
+                                        foreach ($absCalcObj->getEventsTeamMemberChanged() as $eventAbs) {
+                                            runJack("QRTeamComponentUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "TourId" => $_SESSION['TourId']));
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

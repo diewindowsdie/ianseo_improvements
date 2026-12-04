@@ -38,8 +38,16 @@ class Obj_Rank_MedalList extends Obj_Rank
 
 		$Filter='';
 		if($this->opts['event']) {
-			$Filter="and (EvTeamEvent,EvCode)=('{$this->opts['teamEvent']}','{$this->opts['event']}')";
-		}
+            if(is_array($this->opts['event'])) {
+                $Filter = "and (EvTeamEvent,EvCode) IN (('{$this->opts['teamEvent']}','";
+                $Filter .= implode("'),('{$this->opts['teamEvent']}','", $this->opts['event']);
+                $Filter .= "'))";
+            } else {
+                $Filter = "and (EvTeamEvent,EvCode)=('{$this->opts['teamEvent']}','{$this->opts['event']}')";
+            }
+		} else if(isset($this->opts['teamEvent'])) {
+            $Filter = "and EvTeamEvent='{$this->opts['teamEvent']}'";
+        }
 
 
 	/*

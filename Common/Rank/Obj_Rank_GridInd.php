@@ -137,8 +137,8 @@
 			$q="SELECT f1.*, f2.*, coalesce(OdfTrOdfCode,'') as OdfUnitCode, coalesce(ParentQualified,0) as ParentPhase,
        				coalesce(JudgeLine,'') as LineJudge, coalesce(JudgeLineCode,'') as LineCode,  coalesce(JudgeLineCodeLocal,'') as LineCodeLocal, coalesce(JudgeLineFamName,'') as LineFamName, coalesce(JudgeLineGivName,'') as LineGivName, coalesce(JudgeLineCountry,'') as LineCountry, coalesce(JudgeLineGender,'') as LineGender, coalesce(OdfLineCode,'') as LineOdfCode,
        				coalesce(JudgeTarget,'') as TargetJudge, coalesce(JudgeTargetCode,'') as TargetCode, coalesce(JudgeTargetCodeLocal,'') as TargetCodeLocal, coalesce(JudgeTargetFamName,'') as TargetFamName, coalesce(JudgeTargetGivName,'') as TargetGivName, coalesce(JudgeTargetCountry,'') as TargetCountry, coalesce(JudgeTargetGender,'') as TargetGender, coalesce(OdfTargetCode,'') as TargetOdfCode,
-       				coalesce(Coach1,'') as Coach, coalesce(Coach1Code,'') as CoachCode, coalesce(Coach1FamName,'') as CoachFamName, coalesce(Coach1GivName,'') as CoachGivName, coalesce(Coach1Country,'') as CoachCountry, coalesce(Coach1Gender,'') as CoachGender,
-       				coalesce(Coach2,'') as OppCoach, coalesce(Coach2Code,'') as OppCoachCode, coalesce(Coach2FamName,'') as OppCoachFamName, coalesce(Coach2GivName,'') as OppCoachGivName, coalesce(Coach2Country,'') as OppCoachCountry, coalesce(Coach2Gender,'') as OppCoachGender,
+       				coalesce(Coach1,'') as Coach, coalesce(Coach1Code,'') as CoachCode, coalesce(Coach1FamName,'') as CoachFamName, coalesce(Coach1GivName,'') as CoachGivName, coalesce(Coach1Country,'') as CoachCountry, coalesce(Coach1Gender,'') as CoachGender, coalesce(OdfCoachCode1,'') as OdfCoachCode,
+       				coalesce(Coach2,'') as OppCoach, coalesce(Coach2Code,'') as OppCoachCode, coalesce(Coach2FamName,'') as OppCoachFamName, coalesce(Coach2GivName,'') as OppCoachGivName, coalesce(Coach2Country,'') as OppCoachCountry, coalesce(Coach2Gender,'') as OppCoachGender, coalesce(OdfCoachCode2,'') as OppOdfCoachCode,
 					ifnull(concat(DV2.DvMajVersion, '.', DV2.DvMinVersion) ,concat(DV1.DvMajVersion, '.', DV1.DvMinVersion)) as DocVersion,
 					date_format(ifnull(DV2.DvPrintDateTime, DV1.DvPrintDateTime), '%e %b %Y %H:%i UTC') as DocVersionDate,
 					ifnull(DV2.DvNotes, DV1.DvNotes) as DocNotes FROM "
@@ -378,16 +378,18 @@
 					left join OdfTranslations on OdfTrTournament=TiTournament and OdfTrInternal='FUNC' and OdfTrType='NAME' and OdfTrIanseo='TJU'
                     where TiTournament={$this->tournament}) jTarget on f1.jTarget=JudgeTargetId 
                 LEFT JOIN (
-                    select EnId as Coach1Id, ifnull(EdExtra,EnCode) Coach1Code, CoCode as Coach1Country, if(EnSex=0, 'M', 'F') as Coach1Gender, EnFirstName as Coach1FamName, EnName as Coach1GivName, concat(ucase(EnFirstName), ' ', EnName) as Coach1
+                    select EnId as Coach1Id, ifnull(EdExtra,EnCode) Coach1Code, CoCode as Coach1Country, if(EnSex=0, 'M', 'F') as Coach1Gender, EnFirstName as Coach1FamName, EnName as Coach1GivName, concat(ucase(EnFirstName), ' ', EnName) as Coach1, coalesce(OdfTrOdfCode, 'COACH') as OdfCoachCode1 
                     from Entries 
                     inner join Countries on CoId=EnCountry and CoTournament=EnTournament
                     LEFT JOIN ExtraData ON EdId=EnId AND EdType='Z' and EdExtra!='' 
+                    left join OdfTranslations on OdfTrTournament=EnTournament and OdfTrInternal='FUNC' and OdfTrType='NAME' and OdfTrIanseo=CONCAT(EnDivision,EnClass)
                     where EnTournament={$this->tournament}) Coach1 on Coach1Id=CoachId
                 LEFT JOIN (
-                    select EnId as Coach2Id, ifnull(EdExtra,EnCode) Coach2Code, CoCode as Coach2Country, if(EnSex=0, 'M', 'F') as Coach2Gender, EnFirstName as Coach2FamName, EnName as Coach2GivName, concat(ucase(EnFirstName), ' ', EnName) as Coach2
+                    select EnId as Coach2Id, ifnull(EdExtra,EnCode) Coach2Code, CoCode as Coach2Country, if(EnSex=0, 'M', 'F') as Coach2Gender, EnFirstName as Coach2FamName, EnName as Coach2GivName, concat(ucase(EnFirstName), ' ', EnName) as Coach2, coalesce(OdfTrOdfCode, 'COACH') as OdfCoachCode2
                     from Entries 
                     inner join Countries on CoId=EnCountry and CoTournament=EnTournament
                     LEFT JOIN ExtraData ON EdId=EnId AND EdType='Z' and EdExtra!='' 
+                    left join OdfTranslations on OdfTrTournament=EnTournament and OdfTrInternal='FUNC' and OdfTrType='NAME' and OdfTrIanseo=CONCAT(EnDivision,EnClass)
                     where EnTournament={$this->tournament}) Coach2 on Coach2Id=OppCoachId
                 left join (select EvCodeParent as ParentCode, ceil(EvNumQualified/2) as ParentQualified from Events where EvTournament={$this->tournament} and EvTeamEvent=0 and EvCodeParentWinnerBranch=1) subEvent on ParentCode=Event
                 
@@ -424,6 +426,7 @@
 				'bye' => get_text('Bye'),
 				'bib' => get_text('Code','Tournament'),
 				'target' => get_text('Target'),
+                'targetShort' => get_text('TargetShort','Tournament'),
 				'athlete' => get_text('Athlete'),
                 'fullName' => get_text('Athlete'),
 				'familyname' => get_text('FamilyName', 'Tournament'),
@@ -451,6 +454,7 @@
 				'oppMatchNo' => get_text('MatchNo'),
 				'oppBib' => get_text('Code','Tournament'),
 				'oppTarget' => get_text('Target'),
+                'oppTargetShort' => get_text('TargetShort','Tournament'),
 				'oppAthlete' => get_text('Athlete'),
                 'oppFullName' => get_text('Athlete'),
 				'oppFamilyname' => get_text('FamilyName', 'Tournament'),
@@ -608,6 +612,7 @@
 					'coachCode' => $myRow->CoachCode,
 					'coachCountry' => $myRow->CoachCountry,
 					'coachGender' => $myRow->CoachGender,
+                    'coachOdfCode' => $myRow->OdfCoachCode,
 					'bib' => $myRow->Bib,
 					'localBib' => $myRow->LocalBib,
 					'odfMatchName' => $myRow->OdfMatchName ? $myRow->OdfMatchName : '',
@@ -683,6 +688,7 @@
 					'oppCoachCode' => $myRow->OppCoachCode,
 					'oppCoachCountry' => $myRow->OppCoachCountry,
 					'oppCoachGender' => $myRow->OppCoachGender,
+                    'oppCoachOdfCode' => $myRow->OppOdfCoachCode,
 					'oppBib' => $myRow->OppBib,
 					'oppLocalBib' => $myRow->OppLocalBib,
 					'oppOdfMatchName' => $myRow->OppOdfMatchName,
@@ -757,15 +763,15 @@
 				}
 
 				$this->data['sections'][$myRow->Event]['phases'][$myRow->Phase]['items'][]=$item;
-                if(!array_key_exists($item["scheduledKey"], $this->scheduledMatchesList)) {
-                    $this->scheduledMatchesList[$item["scheduledKey"]] = array();
-                    $this->scheduledMatchesStatus[$item["scheduledKey"]] = array();
-                    $this->scheduledMatchesStatus[$item["scheduledKey"]][$myRow->Event] = false;
-                } elseif(!array_key_exists($myRow->Event, $this->scheduledMatchesStatus[$item["scheduledKey"]])) {
-                    $this->scheduledMatchesStatus[$item["scheduledKey"]][$myRow->Event] = false;
+                if(!array_key_exists(($item["scheduledKey"]??''), $this->scheduledMatchesList)) {
+                    $this->scheduledMatchesList[$item["scheduledKey"]??''] = array();
+                    $this->scheduledMatchesStatus[$item["scheduledKey"]??''] = array();
+                    $this->scheduledMatchesStatus[$item["scheduledKey"]??''][$myRow->Event] = false;
+                } elseif(!array_key_exists($myRow->Event, $this->scheduledMatchesStatus[$item["scheduledKey"]??''])) {
+                    $this->scheduledMatchesStatus[$item["scheduledKey"]??''][$myRow->Event] = false;
                 }
-                $this->scheduledMatchesList[$item["scheduledKey"]][] = array($myRow->Event, $myRow->Phase, array_key_last($this->data['sections'][$myRow->Event]['phases'][$myRow->Phase]['items']));
-                $this->scheduledMatchesStatus[$item["scheduledKey"]][$myRow->Event] |= !(empty($item["score"]) AND empty($item["setScore"]) AND empty($item["irm"]) AND empty($item["oppScore"]) AND empty($item["oppSetScore"] AND empty($item["oppIrm"])));
+                $this->scheduledMatchesList[$item["scheduledKey"]??''][] = array($myRow->Event, $myRow->Phase, array_key_last($this->data['sections'][$myRow->Event]['phases'][$myRow->Phase]['items']));
+                $this->scheduledMatchesStatus[$item["scheduledKey"]??''][$myRow->Event] |= !(empty($item["score"]) AND empty($item["setScore"]) AND empty($item["irm"]) AND empty($item["oppScore"]) AND empty($item["oppSetScore"] AND empty($item["oppIrm"])));
 
 				$curEvent='';
 				$curPhase='';

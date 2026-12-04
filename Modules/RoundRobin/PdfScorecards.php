@@ -21,6 +21,7 @@ if($Team==-1) {
 }
 
 $pdf = new ScorePDF(false);
+$pdf->setStaffVisibility(false);
 $pdf->setBarcodeHeader(empty($_REQUEST['Barcode']) ? '10' : '100');
 $pdf->setPrintHeader(true);
 $pdf->setPrintFooter(true);

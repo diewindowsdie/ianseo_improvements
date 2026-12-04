@@ -157,7 +157,8 @@
 		<input name="OrisABD" type="radio" value="AB" checked="checked">&nbsp;' . get_text('OrisComplete','Tournament') . '<br/>
 		<input name="OrisABD" type="radio" value="A">&nbsp;' . get_text('OrisEliminations','Tournament') . '<br/>
 		<input name="OrisABD" type="radio" value="B">&nbsp;' . get_text('OrisFinals','Tournament') . '<br/>
-		<input name="OrisABD" type="radio" value="D">&nbsp;' . get_text('OrisScorecards','Tournament') . '
+		<input name="OrisABD" type="radio" value="D">&nbsp;' . get_text('OrisScorecards','Tournament') . '<br/>
+		<input name="OrisABD" type="radio" value="92">&nbsp;' . get_text('OrisMedallist','Tournament') . '
 		</div>';
 	echo '<div><br/><input name="ShowChildren" type="checkbox" onclick="updateEvents(this, 0)">&nbsp;' . get_text('ShowChildren', 'Tournament') . '</div>';
 	//echo '<input id="PrintLabelsInd" name="PrintLabelsInd" type="checkbox" value="1" onClick="javascript:CheckIfLabel(\'PrintLabelsInd\',\'PrnParametersInd\',true);">&nbsp;' . get_text('FinalIndividualLabels','Tournament') . '<br>';
@@ -191,7 +192,8 @@
 	echo '<input id="ShowOrisTeam" name="ShowOrisTeam" type="checkbox" value="1" onClick="CheckIfOris(\'ShowOrisTeam\',\'PrnParametersTeam\',false)"'.($_SESSION['ISORIS'] ? ' checked="checked"' : '').'>&nbsp;' . get_text('StdORIS','Tournament') . '<br>';
 	echo '<div id="OrisDetailsTeam" style="padding-left:2em;white-space: nowrap" class="'.($_SESSION['ISORIS'] ? '' : 'hide').'">
 		<input name="OrisCE" type="radio" value="C" checked="checked">&nbsp;' . get_text('OrisBracketsTeam','Tournament') . '<br/>
-		<input name="OrisCE" type="radio" value="E">&nbsp;' . get_text('OrisScorecardsTeam','Tournament') . '
+		<input name="OrisCE" type="radio" value="E">&nbsp;' . get_text('OrisScorecardsTeam','Tournament') . '<br/>
+		<input name="OrisCE" type="radio" value="92">&nbsp;' . get_text('OrisMedallistTeam','Tournament') . '
 		</div>';
 	echo '<br/><input name="ShowChildren" type="checkbox" onclick="updateEvents(this, 1)">&nbsp;' . get_text('ShowChildren', 'Tournament') . '<br>';
 	// echo '<input id="PrintLabelsTeam" name="PrintLabelsTeam" type="checkbox" value="1" onClick="javascript:CheckIfLabel(\'PrintLabelsTeam\',\'PrnParametersTeam\',false);">&nbsp;' . get_text('FinalTeamLabels','Tournament') . '<br>';

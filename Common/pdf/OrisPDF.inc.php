@@ -113,28 +113,28 @@ class OrisPDF extends IanseoPdf {
 		//Where & When
 		$this->SetXY($LeftStart,5);
 		$this->SetFont($this->FontStd,'',10);
-		$this->MultiCell(40, 5, $this->Where,0,'L');
+		$this->MultiCell(35, 5, $this->Where,0,'L');
 		$this->SetXY($LeftStart,20);
 	// patch
-		$this->MultiCell(40, 5, TournamentDate2StringShort($this->DtFrom,$this->DtTo),0,'L');
+		$this->MultiCell(35, 5, TournamentDate2StringShort($this->DtFrom,$this->DtTo),0,'L');
 
 		//Competition Name
-		$this->SetXY($LeftStart+40,5);
+		$this->SetXY($LeftStart+35,5);
 		$this->SetFont($this->FontStd,'B',11);
-		$this->Cell($this->w-$LeftStart-$RightStart, 5, preg_replace("/[\r\n]+/sim", ' ', $this->Name),0,0,'L');
+		$this->Cell($this->w-$LeftStart-$RightStart-35, 5, preg_replace("/[\r\n]+/sim", ' ', $this->Name),0,0,'L');
 
 		//Event Name if available
 		if($this->Event != '') {
-			$this->SetXY($LeftStart+40,12.5);
+			$this->SetXY($LeftStart+35,12.5);
 			$this->SetFont($this->FontStd,'B',11);
-			$this->Cell($this->w-$LeftStart-$RightStart-40, 5, $this->Event,0,0,'L');
+			$this->Cell($this->w-$LeftStart-$RightStart-35, 5, $this->Event,0,0,'L');
 		}
 
 		//Event Phase if available
 		if($this->EvPhase != '') {
-			$this->SetXY($LeftStart+40,19.5);
+			$this->SetXY($LeftStart+35,19.5);
 			$this->SetFont($this->FontStd,'B',11);
-			$this->Cell($this->w-$LeftStart-$RightStart-40, 5, $this->EvPhase,0,0,'L');
+			$this->Cell($this->w-$LeftStart-$RightStart-35, 5, $this->EvPhase,0,0,'L');
 		}
 
 
@@ -396,8 +396,12 @@ class OrisPDF extends IanseoPdf {
 		$this->EvComment = $comment;
 	}
 
-	function samePage($rowNo, $rowHeight=3.5, $y='', $addPage=true) {
-		return !$this->checkPageBreak($rowNo * $rowHeight, $y, $addPage);
+	function samePage($rowNo, $rowHeight=3.5, $y=null, $addPage=true) {
+        if(($rowNo * $rowHeight) > ($this->getPageHeight() - (OrisPDF::bottomMargin+$this->extraBottomMargin+OrisPDF::topMargin))/2) {
+            return false;
+        } else {
+            return !$this->checkPageBreak($rowNo * $rowHeight, $y, $addPage);
+        }
 	}
 
 	function setOrisCode($newCode='', $newTitle='', $force=false) {

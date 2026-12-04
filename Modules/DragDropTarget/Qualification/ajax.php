@@ -340,25 +340,25 @@ switch ($action) {
         if ($src <= 0 || $dst <= 0 || $src === $dst) { http_response_code(400); break; }
         $tmp = 99999;
         // Park archers to Temporary target
-        safe_w_sql("UPDATE Qualifications SET QuTarget = $tmp WHERE QuSession = $sess AND QuTarget = $src");
+        safe_w_sql("UPDATE Qualifications Q INNER JOIN Entries E ON E.EnId = Q.QuId SET Q.QuTarget = $tmp WHERE E.EnTournament = $tourId AND Q.QuSession = $sess AND Q.QuTarget = $src");
         if ($src < $dst) {
             // move to right : shift src+1..dst to left
             for ($i = $src; $i < $dst; $i++) {
-                safe_w_sql("UPDATE Qualifications SET QuTarget = $i WHERE QuSession = $sess AND QuTarget = " . ($i + 1));
+                safe_w_sql("UPDATE Qualifications Q INNER JOIN Entries E ON E.EnId = Q.QuId SET Q.QuTarget = $i WHERE E.EnTournament = $tourId AND Q.QuSession = $sess AND Q.QuTarget = " . ($i + 1));
             }
         } else {
             // move to left : shift dst..src-1 to right (reverse ordrer)
             for ($i = $src; $i > $dst; $i--) {
-                safe_w_sql("UPDATE Qualifications SET QuTarget = $i WHERE QuSession = $sess AND QuTarget = " . ($i - 1));
+                safe_w_sql("UPDATE Qualifications Q INNER JOIN Entries E ON E.EnId = Q.QuId SET Q.QuTarget = $i WHERE E.EnTournament = $tourId AND Q.QuSession = $sess AND Q.QuTarget = " . ($i - 1));
             }
         }
         // set the target source to destination
-        safe_w_sql("UPDATE Qualifications SET QuTarget = $dst WHERE QuSession = $sess AND QuTarget = $tmp");
+        safe_w_sql("UPDATE Qualifications Q INNER JOIN Entries E ON E.EnId = Q.QuId SET Q.QuTarget = $dst WHERE E.EnTournament = $tourId AND Q.QuSession = $sess AND Q.QuTarget = $tmp");
         // Recalculate QuTargetNo for the complet range
         $minC = min($src, $dst);
         $maxC = max($src, $dst);
-        safe_w_sql("UPDATE Qualifications SET QuTargetNo = CONCAT($sess, LPAD(QuTarget, 3, '0'), QuLetter)
-                    WHERE QuSession = $sess AND QuTarget BETWEEN $minC AND $maxC");
+        safe_w_sql("UPDATE Qualifications Q INNER JOIN Entries E ON E.EnId = Q.QuId SET Q.QuTargetNo = CONCAT($sess, LPAD(Q.QuTarget, 3, '0'), Q.QuLetter)
+                    WHERE E.EnTournament = $tourId AND Q.QuSession = $sess AND Q.QuTarget BETWEEN $minC AND $maxC");
         http_response_code(200);
         break;
 

@@ -281,7 +281,7 @@ function RecalculateShootoffAndTeams($indFEvent,$teamFEvent,$country,$div,$cl,$s
 		}
 		else
 		{
-			if (MakeTeamsAbs($country,$div,$cl))
+			if (MakeTeamsAbs($div,$cl))
 			{
 				$Errore=1;
 				//print 'absteam error';

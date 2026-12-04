@@ -30,6 +30,7 @@ $lang['Credits-Credits']='Remerciements';
 $lang['Credits-DebugManager']='Mode Débug activé';
 $lang['Credits-Development']='Développement et Coding';
 $lang['Credits-Documentation']='Documentation & Support';
+$lang['Credits-DragDropTargetCredits']='Le menu d\'affection de cibles visuel est gracieusement mis à disposition par 3 archers français.';
 $lang['Credits-FitarcoCredits']='Qu\'est-ce que Ianseo ? 
 Ianseo est un logiciel pour la gestion des résultats d\'un tournoi de Tir à l\'arc.
 C\'est un projet "Open Source" développé avec le soutien financier de la fédération italienne de Tir à l\'arc, qui a décidé de le distribuer gratuitement en Europe.
@@ -169,6 +170,7 @@ $lang['SetFRChampsScratchR']='Championnat Scratch Classique';
 $lang['SetFRChampsTNJ']='Tournoi National Jeunes';
 $lang['SetFRChampsVet']='Championnat Vétérans';
 $lang['SetFRCoupeFrance']='Championnat de France Adulte';
+$lang['SetFRD12023']='Championnat D1';
 $lang['SetFRFinalsD2']='Finales France D2';
 $lang['SetFRFinDRD2']='Finales des DR';
 $lang['SetFrSelectif']='Sélectif';
@@ -201,6 +203,7 @@ $lang['Setup-CH']='Règles du Tournoi Suisses';
 $lang['Setup-Default']='Tournoi Règlement World Archery';
 $lang['Setup-DK']='Règles Danoises';
 $lang['Setup-FR']='Règles françaises';
+$lang['Setup-IT']='Règles du Tournoi Italiennes - FITARCO';
 $lang['Setup-Kyudo']='Tournoi de Kyudo';
 $lang['Setup-LANC']='Lancaster';
 $lang['Setup-NFAA']='Règles NFAA';

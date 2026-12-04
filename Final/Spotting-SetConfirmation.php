@@ -25,7 +25,7 @@ checkFullACL(($Team ? AclTeams : AclIndividuals), '', AclReadWrite, false);
 $TabIndexOffset=100;
 
 foreach($_REQUEST['confirm'] as $Matchno => $Start) {
-	$Params=getEventArrowsParams($Event, intval(log($Matchno, 2)), $Team);
+	$Params=getEventArrowsParams($Event, intval($Matchno ? log($Matchno, 2) : 0), $Team);
 
 	$m=array($Matchno, ($Matchno%2) ? $Matchno-1 : $Matchno+1);
 	$TabPrefix=($Team ? 'Tf' : 'Fin');

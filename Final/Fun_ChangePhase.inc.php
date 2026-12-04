@@ -323,6 +323,8 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 							WHERE FinEvent=" . StrSafe_DB($MyRow->Event) . " AND FinMatchNo=" . StrSafe_DB($ShowMatchLoser) . " AND FinTournament=" . StrSafe_DB($TourId) . " ";
 						safe_w_sql($MyUpQuery);
 
+                        runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 0, "MatchNo" => $ShowMatchWinner, "TourId" => $TourId));
+                        runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 0, "MatchNo" => $ShowMatchLoser, "TourId" => $TourId));
 						// update FinOdfTiming data
 						updateOdfTiming('S', $TourId, $MyRow->Event, 0, [$ShowMatchWinner, $ShowMatchLoser]);
 					} else {
@@ -335,6 +337,7 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 
 						// update FinOdfTiming data
 						if(safe_w_affected_rows()) {
+                            runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 0, "MatchNo" => $MyRow->NextMatchNo, "TourId" => $TourId));
 							updateOdfTiming('S', $TourId, $MyRow->Event, 0, $MyRow->NextMatchNo);
                             if($MyRow->Coach!=0) {
                                 $movedCoaches[]=array('event' => $MyRow->Event, 'matchno' => $MyRow->NextMatchNo);
@@ -354,6 +357,7 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 
 							// update FinOdfTiming data
 							if(safe_w_affected_rows()) {
+                                runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 0, "MatchNo" => $MyRow->NextMatchNo+2, "TourId" => $TourId));
 								updateOdfTiming('S', $TourId, $MyRow->Event, 0, $MyRow->NextMatchNo+2);
                                 if($MyRow->OppCoach!=0) {
                                     $movedCoaches[]=array('event' => $MyRow->Event, 'matchno' => $MyRow->NextMatchNo+2);
@@ -383,6 +387,7 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 						safe_w_sql($MyUpQuery);
 						// update FinOdfTiming data
 						if(safe_w_affected_rows()) {
+                            runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 0, "MatchNo" => $ShowMatchWinner, "TourId" => $TourId));
 							updateOdfTiming('S', $TourId, $MyRow->Event, 0, $ShowMatchWinner);
                             if($MyRow->OppCoach!=0) {
                                 $movedCoaches[]=array('event' => $MyRow->Event, 'matchno' => $ShowMatchWinner);
@@ -397,6 +402,7 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 						safe_w_sql($MyUpQuery);
 						// update FinOdfTiming data
 						if(safe_w_affected_rows()) {
+                            runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 0, "MatchNo" => $ShowMatchLoser, "TourId" => $TourId));
 							updateOdfTiming('S', $TourId, $MyRow->Event, 0, $ShowMatchLoser);
                             if($MyRow->Coach!=0) {
                                 $movedCoaches[]=array('event' => $MyRow->Event, 'matchno' => $ShowMatchLoser);
@@ -411,6 +417,7 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 						$RsUp=safe_w_sql($MyUpQuery);
 						// update FinOdfTiming data
 						if(safe_w_affected_rows()) {
+                            runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 0, "MatchNo" => $MyRow->NextMatchNo, "TourId" => $TourId));
 							updateOdfTiming('S', $TourId, $MyRow->Event, 0, $MyRow->NextMatchNo);
                             if($MyRow->OppCoach!=0) {
                                 $movedCoaches[]=array('event' => $MyRow->Event, 'matchno' => $MyRow->NextMatchNo);
@@ -429,6 +436,7 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 							$RsUp=safe_w_sql($MyUpQuery);
 							// update FinOdfTiming data
 							if(safe_w_affected_rows()) {
+                                runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 0, "MatchNo" => $MyRow->NextMatchNo+2, "TourId" => $TourId));
 								updateOdfTiming('S', $TourId, $MyRow->Event, 0, $MyRow->NextMatchNo+2);
                                 if($MyRow->Coach!=0) {
                                     $movedCoaches[]=array('event' => $MyRow->Event, 'matchno' => $MyRow->NextMatchNo+2);
@@ -448,6 +456,7 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 						$RsUp=safe_w_sql($MyUpQuery);
 						// update FinOdfTiming data
 						if(safe_w_affected_rows()) {
+                            runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 0, "MatchNo" => $MyRow->NextMatchNo, "TourId" => $TourId));
 							updateOdfTiming('S', $TourId, $MyRow->Event, 0, $MyRow->NextMatchNo);
 						}
 
@@ -459,6 +468,7 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 							$RsUp=safe_w_sql($MyUpQuery);
 							// update FinOdfTiming data
 							if(safe_w_affected_rows()) {
+                                runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 0, "MatchNo" => $MyRow->NextMatchNo+2, "TourId" => $TourId));
 								updateOdfTiming('S', $TourId, $MyRow->Event, 0, $MyRow->NextMatchNo+2);
 							}
 						}
@@ -509,6 +519,7 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 			$updates=[];
 			$q=safe_r_sql("select * from Grids where GrPhase=32 and GrPosition2<=$Saved and GrPosition2>0");
 			while($r=safe_fetch($q)) {
+                runJack("BracketUpdate", $TourId, array("Event" => $MyEvent, "Team" => 0, "MatchNo" => $r->GrMatchNo, "TourId" => $TourId));
 				$updates[]=$r->GrMatchNo;
 			}
 			updateOdfTiming('S', $TourId, $MyEvent, 0, $updates);
@@ -523,6 +534,7 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 				SET FinAthlete=$r->FinAthlete, FinDateTime=" . StrSafe_DB(date('Y-m-d H:i:s')) . "
 				WHERE FinEvent=" . StrSafe_DB($MyEvent) . " AND FinTournament=" . StrSafe_DB($TourId));
 			if(safe_w_affected_rows()) {
+                runJack("BracketUpdate", $TourId, array("Event" => $MyEvent, "Team" => 0, "MatchNo" => $r->FinMatchNo, "TourId" => $TourId));
 				safe_w_SQL("insert into FinOdfTiming 
 	                (FinOdfTournament, FinOdfEvent, FinOdfTeamEvent, FinOdfMatchno, FinOdfStartlist) 
 					values ({$TourId}, '{$MyEvent}', 0, {$r->FinMatchNo}, '{$date}')
@@ -536,12 +548,16 @@ function move2NextPhase($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, $NoR
 		// manages the loosers if there is a looser event
 		$coppie=array_merge($coppie, moveToNextPhaseLoosers($coppie, $TourId));
 
-		Obj_RankFactory::create('FinalInd',array('tournament' => $TourId, 'eventsC'=>$coppie))->calculate();
-		foreach($coppie as $cp) {
+        $absCalcObj = Obj_RankFactory::create('FinalInd',array('tournament' => $TourId, 'eventsC'=>$coppie));
+        $absCalcObj->calculate();
+        $changedEventList=$absCalcObj->getEventsChanged();
+        foreach($coppie as $cp) {
             list($e,$p)=explode('@', $cp);
-			runJack("FinRankUpdate", $TourId, array("Event"=>$e, "Team"=>0, "MatchNo"=>($p?999:0), "TourId"=>$TourId));
-		}
-	}
+            if(in_array($e, $changedEventList)) {
+                runJack("FinRankUpdate", $TourId, array("Event"=>$e, "Team"=>0, "MatchNo"=>($p?999:0), "TourId"=>$TourId));
+            }
+        }
+    }
 
 	//Verifico se esiste qualcosa di specifico da fare (tipo gestione Bracket looser)
 	global $CFG;
@@ -827,8 +843,9 @@ function move2NextPhaseTeam($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, 
 						TfDateTime=" . StrSafe_DB($AthPropTs) . "
 						WHERE TfEvent=" . StrSafe_DB($MyRow->Event) . " AND TfMatchNo=" . StrSafe_DB($MyRow->NextMatchNo) . " AND TfTournament=" . StrSafe_DB($TourId) . " ";
 					safe_w_sql($MyUpQuery);
-					// update FinOdfTiming data
 					if(safe_w_affected_rows()) {
+                        runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 1, "MatchNo" => $MyRow->NextMatchNo, "TourId" => $TourId));
+                        // update FinOdfTiming data
 						updateOdfTiming('S', $TourId, $MyRow->Event, 1, $MyRow->NextMatchNo);
                         if($MyRow->Coach!=0) {
                             $movedCoaches[]=array('event' => $MyRow->Event, 'matchno' => $MyRow->NextMatchNo);
@@ -850,6 +867,7 @@ function move2NextPhaseTeam($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, 
 							WHERE TfEvent=" . StrSafe_DB($MyRow->Event) . " AND TfMatchNo=" . StrSafe_DB(($MyRow->NextMatchNo+2)) . " AND TfTournament=" . StrSafe_DB($TourId) . " ";
 						$RsUp=safe_w_sql($MyUpQuery);
 						if(safe_w_affected_rows()) {
+                            runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 1, "MatchNo" => $MyRow->NextMatchNo+2, "TourId" => $TourId));
 							// update FinOdfTiming data
 							updateOdfTiming('S', $TourId, $MyRow->Event, 1, $MyRow->NextMatchNo+2);
                             if($MyRow->OppCoach!=0) {
@@ -876,6 +894,7 @@ function move2NextPhaseTeam($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, 
 						WHERE TfEvent=" . StrSafe_DB($MyRow->Event) . " AND TfMatchNo=" . StrSafe_DB($MyRow->NextMatchNo) . " AND TfTournament=" . StrSafe_DB($TourId) . " ";
 					$RsUp=safe_w_sql($MyUpQuery);
 					if(safe_w_affected_rows()) {
+                        runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 1, "MatchNo" => $MyRow->NextMatchNo, "TourId" => $TourId));
 						// update FinOdfTiming data
 						updateOdfTiming('S', $TourId, $MyRow->Event, 1, $MyRow->NextMatchNo);
                         if($MyRow->OppCoach!=0) {
@@ -898,6 +917,7 @@ function move2NextPhaseTeam($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, 
 							WHERE TfEvent=" . StrSafe_DB($MyRow->Event) . " AND TfMatchNo=" . StrSafe_DB(($MyRow->NextMatchNo+2)) . " AND TfTournament=" . StrSafe_DB($TourId) . " ";
 						$RsUp=safe_w_sql($MyUpQuery);
 						if(safe_w_affected_rows()) {
+                            runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 1, "MatchNo" => $MyRow->NextMatchNo+2, "TourId" => $TourId));
 							// update FinOdfTiming data
 							updateOdfTiming('S', $TourId, $MyRow->Event, 1, $MyRow->NextMatchNo+2);
                             if($MyRow->Coach!=0) {
@@ -916,6 +936,7 @@ function move2NextPhaseTeam($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, 
 						WHERE TfEvent=" . StrSafe_DB($MyRow->Event) . " AND TfMatchNo=" . StrSafe_DB($MyRow->NextMatchNo) . " AND TfTournament=" . StrSafe_DB($TourId) . " ";
 					safe_w_sql($MyUpQuery);
 					if(safe_w_affected_rows()) {
+                        runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 1, "MatchNo" => $MyRow->NextMatchNo, "TourId" => $TourId));
 						// update FinOdfTiming data
 						updateOdfTiming('S', $TourId, $MyRow->Event, 1, $MyRow->NextMatchNo);
 					}
@@ -930,6 +951,7 @@ function move2NextPhaseTeam($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, 
 							WHERE TfEvent=" . StrSafe_DB($MyRow->Event) . " AND TfMatchNo=" . StrSafe_DB(($MyRow->NextMatchNo+2)) . " AND TfTournament=" . StrSafe_DB($TourId) . " ";
 						safe_w_sql($MyUpQuery);
 						if(safe_w_affected_rows()) {
+                            runJack("BracketUpdate", $TourId, array("Event" => $MyRow->Event, "Team" => 1, "MatchNo" => $MyRow->NextMatchNo+2, "TourId" => $TourId));
 							// update FinOdfTiming data
 							updateOdfTiming('S', $TourId, $MyRow->Event, 1, $MyRow->NextMatchNo+2);
 						}
@@ -971,10 +993,14 @@ function move2NextPhaseTeam($Phase=NULL, $Event=NULL, $MatchNo=NULL, $TourId=0, 
 		// manages the loosers if there is a looser event
 		$coppie=array_merge($coppie, moveToNextPhaseLoosersTeam($coppie, $TourId));
 
-		Obj_RankFactory::create('FinalTeam',array('tournament'=> $TourId, 'eventsC'=>$coppie))->calculate();
+        $absCalcObj = Obj_RankFactory::create('FinalTeam',array('tournament'=> $TourId, 'eventsC'=>$coppie));
+        $absCalcObj->calculate();
+        $changedEventList=$absCalcObj->getEventsChanged();
 		foreach($coppie as $cp) {
             list($e,$p)=explode('@', $cp);
-            runJack("FinRankUpdate", $TourId, array("Event"=>$e, "Team"=>1, "MatchNo"=>($p?999:0), "TourId"=>$TourId));
+            if(in_array($e, $changedEventList)) {
+                runJack("FinRankUpdate", $TourId, array("Event" => $e, "Team" => 1, "MatchNo" => ($p ? 999 : 0), "TourId" => $TourId));
+            }
 		}
 	}
 

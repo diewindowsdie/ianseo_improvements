@@ -13,6 +13,7 @@ require_once('Common/Lib/ScorecardsLib.php');
 checkFullACL(AclTeams, '', AclReadOnly);
 
 $pdf = new ScorePDF(false);
+$pdf->setStaffVisibility(false);
 $pdf->setBarcodeHeader(70);
 $pdf->setPrintHeader(true);
 $pdf->setPrintFooter(true);
@@ -205,7 +206,34 @@ if (safe_num_rows($Rs)>0) {
         $AthR = array();
         if($ShowTeamComponents) {
             $AthL = $athData['sections'][$MyRow->Event]['athletes'][$MyRow->Team][$MyRow->SubTeam] ?? array();
+            if(count($AthL)==0) {
+                foreach ($MyRow->EnId as $k=>$Athlete) {
+                    list($tcId, $tcSubId) = explode('.', $k);
+                    if(count($AthL)==0) {
+                        $AthL = $athData['sections'][$MyRow->Event]['athletes'][$tcId][$tcSubId] ?? array();
+                    } else {
+                        for($i=0; $i<count($AthL); $i++) {
+                            $AthL[$i]['athlete'] .= ' / '.$athData['sections'][$MyRow->Event]['athletes'][$tcId][$tcSubId][$i]['athlete'];
+                        }
+                    }
+
+                }
+            }
+
             $AthR = $athData['sections'][$MyRow->Event]['athletes'][$MyRow->OppTeam][$MyRow->OppSubTeam] ?? array();
+            if(count($AthR)==0) {
+                foreach ($MyRow->OppEnId as $k=>$Athlete) {
+                    list($tcId, $tcSubId) = explode('.', $k);
+                    if(count($AthR)==0) {
+                        $AthR = $athData['sections'][$MyRow->Event]['athletes'][$tcId][$tcSubId] ?? array();
+                    } else {
+                        for($i=0; $i<count($AthR); $i++) {
+                            $AthR[$i]['athlete'] .= ' / '.$athData['sections'][$MyRow->Event]['athletes'][$tcId][$tcSubId][$i]['athlete'];
+                        }
+                    }
+
+                }
+            }
         }
         $ArucoLeft=6;
         $ArucoRight=($pdf->GetPageWidth()-$pdf->getSideMargin())-$pdf->ArucoSize;
@@ -360,9 +388,11 @@ function DrawScore(&$pdf, $MyRow, $Side='L', $Athletes=array()) {
         $pdf->Cell($ScoreWidth-20-2*$GoldW-($pdf->PrintFlags?18:0), $RankHeight, (($MyRow->{$Prefix.'CountryName'}??'') . (strlen($MyRow->{$Prefix.'CountryCode'}??'')>0 ?  ' (' . $MyRow->{$Prefix.'CountryCode'}  . ')' : '')), 'T', 1, 'L', 0);
     } elseif($MyRow->{$Prefix.'EnId'} and is_array($MyRow->{$Prefix.'EnId'})) {
         $OrgX=$pdf->getX();
+        $kFirst=true;
         foreach($MyRow->{$Prefix.'EnId'} as $k=>$Athlete) {
             $pdf->setX($OrgX);
-            $pdf->Cell($ScoreWidth-20-2*$GoldW-($pdf->PrintFlags?18:0),$AthCell,$Athlete, $k ? '' : 'T', 1, 'L', 0);
+            $pdf->Cell($ScoreWidth-20-2*$GoldW-($pdf->PrintFlags?18:0),$AthCell,$Athlete, $kFirst ? 'T' : '', 1, 'L', 0);
+            $kFirst=false;
         }
     } else {
         $pdf->Cell($ScoreWidth-20-2*$GoldW-($pdf->PrintFlags?18:0), 6, '', 'T', 1, 'L', 0);
@@ -659,7 +689,7 @@ function get_winner($MatchNo, $Event) {
     if($MatchNo<2) {
         $MatchNo+=2;
     }
-    $q=safe_r_sql("select concat('(#', TeRank, ') ', CoName, if(TfSubTeam>0, TfSubTeam, ''), ' (', CoCode, if(TfSubTeam>0, TfSubTeam, ''),')') as Athlete, CoCode, TfMatchNo, TfWinLose 
+    $q=safe_r_sql("select concat('(#', TeRank, ') ', CoName, if(TfSubTeam>0, TfSubTeam, ''), ' (', CoCode, if(TfSubTeam>0, TfSubTeam, ''),')') as Athlete, CoCode, TfMatchNo, TfWinLose, TeCoId, TeSubTeam
 		from TeamFinals
 	    left join (
 	        select TeCoId, TeSubTeam, TeTournament, CoCode, CoName, TeRank
@@ -670,12 +700,12 @@ function get_winner($MatchNo, $Event) {
 		where TfMatchNo in (".($MatchNo*2).", ".($MatchNo*2 + 1).") and TfEvent='$Event' and TfTournament={$_SESSION['TourId']} order by TfWinLose desc");
     while($r=safe_fetch($q)) {
         if($r->TfWinLose) {
-            $ret[]=$r->Athlete;
+            $ret[$r->TeCoId.'.'.$r->TeSubTeam]=$r->Athlete;
             return $ret;
         }
         $ret=array_merge($ret, get_winner($r->TfMatchNo, $Event));
         if($r->CoCode) {
-            $ret[]=$r->Athlete;
+            $ret[$r->TeCoId.'.'.$r->TeSubTeam]=$r->Athlete;
         }
     }
     $ret=array_unique($ret);

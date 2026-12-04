@@ -165,7 +165,6 @@ switch($Items[0].$Items[1]) {
 			//  if IRM is DSQ or DQB the entry is part of a team needs to recalculate the teams
 			if($Propagate) {
 				switch($IRM) {
-					case 7: $NewRank=$CFG->DIDNOTFINISH; break;
 					case 10: $NewRank=$CFG->DIDNOTSTART; break;
 					case 15: $NewRank=$CFG->DISQUALIFIED; break;
 					case 20: $NewRank=$CFG->DERANKING; break;
@@ -195,7 +194,7 @@ switch($Items[0].$Items[1]) {
 
 			// update qualification and final rank
 			$SQL="update Individuals set IndRank=$QUAL, IndRankFinal=$FIN";
-			if($Propagate) {
+			if($Propagate and $IRM>10) {
 				$SQL.=", IndIrmTypeFinal=$IRM";
 			}
 			$SQL.=" where IndTournament={$_SESSION['TourId']} and IndId=$EnId and IndEvent=".StrSafe_DB($Event);
@@ -269,7 +268,7 @@ switch($Items[0].$Items[1]) {
 				where TfTeam=$CoId and TfSubTeam=$SubTeam and TfTournament={$_SESSION['TourId']} and TfEvent=".StrSafe_DB($Event));
 
 			$SQL="update Teams set TeRank=$QUAL, TeRankFinal=$FIN";
-			if($Propagate) {
+			if($Propagate and $IRM>10) {
 				$SQL.=", TeIrmTypeFinal=$IRM";
 			}
 			$SQL.=" where TeTournament={$_SESSION['TourId']} and TeEvent=".StrSafe_DB($Event)." and TeCoId=$CoId and TeSubTeam=$SubTeam";

@@ -141,7 +141,6 @@
 		public function calculate()
 		{
 			return true;
-
 		}
 
 	/**
@@ -177,7 +176,14 @@
 			$EnFilter .= (empty($this->opts['subclass']) ? '' : " AND EnSubclass=" . StrSafe_DB($this->opts['subclass'])) ;
 			$EnFilter .= (empty($this->opts['country']) ? '' : " AND CoCode=" . StrSafe_DB($this->opts['country'])) ;
 			$EnFilter .= (empty($this->opts['encodeEvents']) ? '' : " AND concat_ws('|', EnCode, EvCode) IN (" . implode(',', StrSafe_DB($this->opts['encodeEvents'])) . ")");
-			if (!empty($this->opts['encode'])) {
+            if (!empty($this->opts['target'])) {
+                if (is_array($this->opts['target'])) {
+                    $EnFilter.=" and QuTarget IN (" . implode(',',array_map('intval',$this->opts['target'])) . ")";
+                } else {
+                    $EnFilter=" and QuTarget = " . intval($this->opts['target']) . " ";
+                }
+            }
+            if (!empty($this->opts['encode'])) {
 				if (is_array($this->opts['encode'])) {
 					$EnFilter.=" and EnCode IN (" . implode(',',StrSafe_DB($this->opts['encode'])) . ")";
 				} else {
@@ -420,6 +426,7 @@
 							'bib' => get_text('Code','Tournament'),
 							'session' => get_text('Session'),
 							'target' => get_text('Target'),
+                            'targetShort' => get_text('TargetShort','Tournament'),
 							'athlete' => get_text('Athlete'),
 							'familyname' => get_text('FamilyName', 'Tournament'),
 							'givenname' => get_text('Name', 'Tournament'),

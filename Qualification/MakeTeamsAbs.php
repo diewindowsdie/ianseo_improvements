@@ -16,7 +16,7 @@ if(!hasFullACL(AclQualification, '', AclReadWrite) or IsBlocked(BIT_BLOCK_QUAL))
     JsonOut($JSON);
 }
 
-$JSON['error'] = MakeTeamsAbs(NULL, NULL, NULL);
+$JSON['error'] = MakeTeamsAbs();
 $JSON['msg'] = get_text('ResultSqAbs','Tournament') . ($JSON['error'] ? get_text('MakeTeamsError','Tournament') : get_text('MakeTeamsOk','Tournament')) ;
 
 JsonOut($JSON);

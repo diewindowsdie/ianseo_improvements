@@ -38,9 +38,13 @@
 				}
 
 				$ee=""; $mm="";	// evento e matchno estratti dal nome campo
-				list(,$ee,$mm)=explode('_',$Key);
+                $parts = explode('_', $Key);
+                $mm = array_pop($parts);
+                array_shift($parts); // removes 'campo'
+                $ee = implode('_', $parts);
 
-				// get the match maximum values
+
+                // get the match maximum values
 				$MaxScores=GetMaxScores($ee, $mm);
 
 				if(!isset($AllowedEvents[$ee])) {

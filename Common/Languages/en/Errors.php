@@ -69,6 +69,7 @@ $lang['MissingAccreditation']='Missing online accreditation';
 $lang['MissingData']='Missing Data';
 $lang['MissingPhpIntlModule']='Translitteration can be done installing or activating the php-intl module';
 $lang['MissingZipExtension']='Install/Enable ZIP extension in PHP to have the possibility to download all the competition at once.';
+$lang['MultipleTargetAssigned']='Qualification Targets assigned multiple times';
 $lang['MysqlInnoDbProcess']='Ianseo will update the database for better performance. This might take some time.';
 $lang['MysqlUpdateNeeded']='You are using a very old Mysql Server. Please update your server, XAMP, WAMP or LAMP to a newer version or reinstall Ianseo from scratch.';
 $lang['NameNotEmpty']='Name can not be empty';

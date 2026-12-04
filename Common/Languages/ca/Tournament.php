@@ -1521,7 +1521,6 @@ $lang['Type_ProAMIndoor']='ProAM Indoor';
 $lang['Type_SweForestRound']='Swedish Forest Round';
 $lang['Type_WA_RunArchery']='Cursa amb Tir amb Arc';
 $lang['UDPEnable']='Activa la Difusió UDP';
-$lang['UDPNotification']='Notificacions UDP';
 $lang['UDPPort']='Port UDP';
 $lang['UDPSquawkIdent']='Ident. Transponedor (Squawk Ident)';
 $lang['Unisex']='Unisex';

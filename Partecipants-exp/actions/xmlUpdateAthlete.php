@@ -1,6 +1,6 @@
 <?php
 	require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
-
+    require_once('Qualification/Fun_Qualification.local.inc.php');
 /****** Controller ******/
 	$id=(isset($_REQUEST['id']) ? $_REQUEST['id'] : null);
 	$ath=(isset($_REQUEST['ath']) ? $_REQUEST['ath'] : null);
@@ -15,8 +15,7 @@
 	}
     checkFullACL(AclParticipants, 'pEntries', AclReadWrite, false);
 
-	if (is_null($id) || is_null($ath) || is_null($row) || is_null($col))
-	{
+	if (is_null($id) || is_null($ath) || is_null($row) || is_null($col)) {
 		print get_text('CrackError');
 		exit;
 	}
@@ -29,6 +28,9 @@
 	if (!IsBlocked(BIT_BLOCK_PARTICIPANT)) {
 		$query = "UPDATE Entries SET EnAthlete=" . StrSafe_DB($ath) . ", EnClass='', EnAgeClass='' ";
 		$rs=safe_w_sql($query. ' where EnId='. StrSafe_DB($id));
+        if(safe_w_affected_rows()) {
+            MakeTeamsAbs();
+        }
 		if($EnSelect=GetAccBoothEnWhere($id, true, true)) {
 			LogAccBoothQuerry($query . " where $EnSelect");
 		}

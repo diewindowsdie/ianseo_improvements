@@ -2,6 +2,7 @@
 define('IN_PHP', true);
 
 require_once(dirname(__FILE__, 3) . '/config.php');
+require_once('Common/Lib/CommonLib.php');
 require_once('Common/Fun_Number.inc.php');
 require_once('Common/Fun_FormatText.inc.php');
 require_once('Common/Fun_Sessions.inc.php');
@@ -60,7 +61,34 @@ if($_GET) {
 	}
 	unset($_GET['return']);
 
-	// we can carry on ONLY if a distance is set (explicitly or through the barcode) -- Changed: No Distaxo, so Total!
+    if(!empty($_GET['C']) and $_GET['C']=='ALL-SIGNED') {
+        unset($_GET['B']);
+        unset($_GET['C']);
+        if($D!=0 and $T!=0) {
+            $MyQuery = "SELECT QuSession, QuTarget, sum(if((QuSigned & " . pow(2, $D) . ")!=0,1,0)) AS SignedStatus, COUNT(*) AS OccurrenceCount
+                FROM Qualifications 
+                INNER JOIN Entries ON EnId = QuId 
+                WHERE EnTournament = {$_SESSION['TourId']} 
+                  AND EnStatus <= 1 
+                  AND QuConfirm & " . pow(2, $D) . " = 0 
+                  AND QuSession = {$T}
+                GROUP BY QuSession, QuTarget
+                HAVING SignedStatus=OccurrenceCount
+                ORDER BY QuSession, QuTarget";
+            $q=safe_r_SQL($MyQuery);
+            while($r=safe_fetch($q)) {
+                safe_w_SQL("update Qualifications 
+                    INNER JOIN Entries on EnId=QuId
+                    set QuConfirm = QuConfirm | ".pow(2, $D) ."
+	                where EnTournament = {$_SESSION['TourId']} AND EnStatus <= 1 AND QuConfirm & " . pow(2, $D) . " = 0 
+	                AND QuSession = {$r->QuSession} AND QuTarget = {$r->QuTarget}");
+            }
+        }
+        header('Location: '.go_get());
+    }
+
+
+    // we can carry on ONLY if a distance is set (explicitly or through the barcode) -- Changed: No Distaxo, so Total!
 	if(!empty($_GET['B'])) {
 		// gets all the archers through the input:
 		// @STTT (S=Session, T=0-padded target)
@@ -68,7 +96,7 @@ if($_GET) {
 		// _GET['target']
 		$archers=getScore($D, $_GET['B'], false, $T);
 		if(!is_array($archers)) {
-            $ERROR=get_text('BarCodeNotFound', 'Errors', $_GET['B']). '<br>';
+            $ERROR=get_text('BarCodeNotFound', 'Errors', $_GET['B']??''). '<br>';
             if(!$T) {
                 $ERROR.=get_text('BarCodeSession', 'Errors');
             } else {
@@ -181,76 +209,80 @@ if($_GET) {
 				}
 				if($NeedsRecalc) {
 					require_once('Qualification/Fun_Qualification.local.inc.php');
-					// needs to recalculate distance and total rank, reset SO etc...
-					// reset SOfs
-					$SQL=" SELECT DISTINCT EvCode,EvTeamEvent
-						FROM Events
-						INNER JOIN EventClass ON EvCode=EcCode AND if(EvTeamEvent='0', EcTeamEvent=0, EcTeamEvent>0) AND EcTournament={$_SESSION['TourId']}
-						INNER JOIN Entries ON TRIM(EcDivision)=TRIM(EnDivision) AND TRIM(EcClass)=TRIM(EnClass) AND if(EcSubClass='', true, EcSubClass=EnSubClass) AND EnId={$archer->EnId}
-					WHERE (EvTeamEvent='0' AND EnIndFEvent='1') OR (EvTeamEvent='1' AND EnTeamFEvent+EnTeamMixEvent>0) AND EvTournament={$_SESSION['TourId']} ";
-					$Rs=safe_r_sql($SQL);
 
-					while ($row=safe_fetch($Rs)) {
-						ResetShootoff($row->EvCode, $row->EvTeamEvent, 0);
-					}
-
-					// recalculate ranks
-					$Select = "SELECT QuScore, QuGold, QuXnine FROM Qualifications WHERE QuId={$archer->EnId}";
-					$Rs=safe_r_sql($Select);
-					if ($MyRow = safe_fetch($Rs)) {
-						$Score = $MyRow->QuScore;
-						$Gold = $MyRow->QuGold;
-						$Xnine = $MyRow->QuXnine;
-
-						// distance Rank
-						$Event = '*#*#';
-
-						$Select = "SELECT CONCAT(EnDivision,EnClass) AS MyEvent, EnCountry as MyTeam, EnDivision, EnClass, EnIndClEvent, EnIndFEvent, EnTeamClEvent, EnTeamFEvent+EnTeamMixEvent as AbsTeam,
+                    $Select = "SELECT CONCAT(EnDivision,EnClass) AS MyEvent, EnCountry as MyTeam, EnDivision, EnClass, EnIndClEvent, EnIndFEvent, EnTeamClEvent, EnTeamFEvent+EnTeamMixEvent as AbsTeam,
                             ToElabTeam!=127 as MakeTeams
 							FROM Entries
 							inner join Tournament on ToId=EnTournament
 							WHERE EnId={$archer->EnId} AND EnTournament={$_SESSION['TourId']}";
-						$Rs=safe_r_sql($Select);
+                    $Rs=safe_r_sql($Select);
 
-						if ($rr=safe_fetch($Rs)) {
-							$Event = $rr->MyEvent;
-							$Category = $rr->MyEvent;
-							$Club = $rr->MyTeam;
-							$Div = $rr->EnDivision;
-							$Cl = $rr->EnClass;
+                    if ($rr=safe_fetch($Rs)) {
+                        $Event = $rr->MyEvent;
+                        $Category = $rr->MyEvent;
+                        $Club = $rr->MyTeam;
+                        $Div = $rr->EnDivision;
+                        $Cl = $rr->EnClass;
 
-							if($rr->EnIndClEvent) {
-                                CalcQualRank($D, $Event);
-                                CalcQualRank(0, $Event);
-                            }
+                        if ($rr->EnIndClEvent) {
+                            CalcQualRank($D, $Event);
+                            CalcQualRank(0, $Event);
+                        }
 
-                            // regular teams
-                            if($rr->MakeTeams and $rr->EnTeamClEvent) {
-                                MakeTeams($Club, $Category);
-                            }
+                        // regular teams
+                        if ($rr->MakeTeams and $rr->EnTeamClEvent) {
+                            MakeTeams($Club, $Category);
+                        }
+                    }
 
-                            // recalc AbsTeams
-                            if($rr->MakeTeams and $rr->AbsTeam) {
-                                MakeTeamsAbs($Club, $Div, $Cl);
-                            }
+// Events to recalc ABS ranks
+                    $events4abs = array();
+                    $q = safe_r_sql( "SELECT distinct IndEvent FROM Individuals WHERE IndTournament={$_SESSION['TourId']} AND IndId={$archer->EnId}");
+                    while ($r = safe_fetch($q)) {
+                        $events4abs[] = $r->IndEvent;
+                        runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $r->IndEvent, "Team" => 0, "TourId" => $_SESSION['TourId']));
+                    }
 
-                            if($rr->EnIndFEvent) {
-                                // recalc Individuals
-                                $events4abs=array();
-                                $Rs=safe_r_sql("select distinct IndEvent from Individuals where IndId={$archer->EnId} AND IndTournament={$_SESSION['TourId']}");
-                                while($rr=safe_fetch($Rs)) {
-                                    $events4abs[] = $tmp->IndEvent;
+                    // rank abs
+                    if (count($events4abs)!=0) {
+                        if (!Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => $D))->calculate()) {
+                            $Errore = 1;
+                        }
+                        $absCalcObj = Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => 0));
+                        if ($absCalcObj->calculate()) {
+                            foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                                if(!ResetShootoff($e,0,0)) {
+                                    $Errore=1;
                                 }
-                                if (count($events4abs)) {
-                                    Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => $D))->calculate();
-                                    Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => 0))->calculate();
-                                    foreach ($events4abs as $eventAbs) {
-                                        runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "Team" => 0, "TourId" => $_SESSION['TourId']));
-                                    }
+                                for ($j = 1; $j <= 2; ++$j) {
+                                    ResetElimRows($e, $j);
                                 }
                             }
-						}
-					}
+                        }
+                    }
+
+                    // Events to recalc ABS ranks TEAM
+                    $events4abs = array();
+                    $q = safe_r_sql( "SELECT distinct TecEvent FROM TeamEligibleComponent WHERE TecTournament={$_SESSION['TourId']} AND TecId={$archer->EnId}");
+                    while ($r = safe_fetch($q)) {
+                        $events4abs[] = $r->TecEvent;
+                    }
+                    if (count($events4abs)!=0) {
+                        $absCalcObj = Obj_RankFactory::create('AbsTeam', array('events' => $events4abs));
+                        if ($absCalcObj->calculate()) {
+                            foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                                if(!ResetShootoff($e,1,0)) {
+                                    $Errore=1;
+                                }
+                            }
+                            foreach ($absCalcObj->getEventsChanged() as $eventAbs) {
+                                runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "Team" => 1, "TourId" => $_SESSION['TourId']));
+                            }
+                            foreach ($absCalcObj->getEventsTeamMemberChanged() as $eventAbs) {
+                                runJack("QRTeamComponentUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "TourId" => $_SESSION['TourId']));
+                            }
+                        }
+                    }
 				}
 				cd_redirect(basename(__FILE__).go_get());
 			} elseif(getScore($D, $C, false, $T)) {
@@ -263,8 +295,9 @@ if($_GET) {
 }
 
 $JS_SCRIPT=array(
-        '<script type="text/javascript" src="./barcode.js"></script>',
-        '<link href="./barcode.css" media="screen" rel="stylesheet" type="text/css">'
+    phpVars2js(array('MsgConfirm'=>get_text('MsgAreYouSure'))),
+    '<script type="text/javascript" src="./barcode.js"></script>',
+    '<link href="./barcode.css" media="screen" rel="stylesheet" type="text/css">'
 );
 
 $IncludeFA=true;
@@ -417,30 +450,36 @@ if($ShowMiss) {
 			, CoCode AS NationCode, CoName AS Nation
 			, EnClass AS ClassCode, ClDescription
 			, EnDivision AS DivCode, DivDescription
+			, QuIrmType, IrmType
 		FROM Entries
 		inner JOIN Countries ON EnCountry=CoId AND EnTournament=CoTournament
 		inner JOIN Qualifications ON EnId=QuId " . ($T ? "and QuSession=$T " : " ") . "
 		inner JOIN Divisions ON EnTournament=DivTournament AND EnDivision=DivId
 		inner JOIN Classes ON EnTournament=ClTournament AND EnClass=ClId
+		inner JOIN IrmTypes on QuIrmType=IrmId
 		WHERE EnAthlete=1
 			AND EnTournament = {$_SESSION['TourId']} AND EnStatus<=1
 			AND QuConfirm & ".pow(2, $D)." = 0
 		ORDER BY QuSession, QuTarget, QuLetter";
     $Q=safe_r_sql($MyQuery);
-
+    $isAnySigned=false;
     while($r=safe_fetch($Q)) {
         $tgtClass = '';
-        if(empty($_GET['Targets']) or $tgt!=intval($r->TargetNo)) {
-            $tgtClass = ($tgt!=intval($r->TargetNo) ? 'newTgt' : '');
-            $tgt=intval($r->TargetNo);
+        if(empty($_GET['Targets']) or $tgt!= (int)$r->TargetNo) {
+            $tgtClass = ($tgt!= (int)$r->TargetNo ? 'newTgt' : '');
+            $tgt= (int)$r->TargetNo;
             $cnt++;
         }
         if($r->IsSigned) {
             $tgtClass .= ' signed';
+            $isAnySigned=true;
         }
         $tmpRow .= '<tr class="'.$tgtClass.'" '.
-            (in_array($r->Session.'.'.$r->TargetNo, $tgtList) ? '' : 'onclick="sendTarget(\''.(empty($_GET['Targets']) ? $r->TargetNo : $tgt).'\')"').
-            '><td class="'.$tgtClass.'">'.$r->TargetNo.'</td><td class="'.$tgtClass.'">'.($r->IsSigned ? '<i class="fa-solid fa-signature"></i>':'').'</i></td><td>'.$r->DivCode.$r->ClassCode.'</td><td>'.$r->FirstName.' '.$r->Name.'</td></tr>';
+            (in_array($r->Session.'.'.$r->TargetNo, $tgtList) ? '' : ((substr($_REQUEST['B']??'',1,)!=(empty($_GET['Targets']) ? $r->TargetNo : $tgt)) ? 'onclick="sendTarget(\''.(empty($_GET['Targets']) ? $r->TargetNo : $tgt).'\')"':'')).
+            '><td class="'.$tgtClass.'">'.$r->TargetNo.'</td><td class="'.$tgtClass.'">'.($r->IsSigned ? '<i class="fa-solid fa-signature"></i>':($r->QuIrmType ? '<i>'.$r->IrmType.'</i>':'')).'</i></td><td>'.$r->DivCode.$r->ClassCode.'</td><td>'.$r->FirstName.' '.$r->Name.'</td></tr>';
+    }
+    if($isAnySigned) {
+        $tmpRow = '<tr><th colspan="4"><input type="button" onclick="confirmFullSigned()" value=" ' . get_text('ConfirmAllSignedTarget','Tournament') . '"></th></tr>' . $tmpRow;
     }
     echo '<div class="fixedHead">' . get_text('TotalMissingScorecars','Tournament',$cnt) . '</div>';
     echo '<div id="bcodeMissing"><table id="bcodeMissingTable">';
