@@ -27,6 +27,7 @@ $lang['NewContent']='New data available';
 $lang['NoDataDisplay']='No data to display';
 $lang['NotYetDefined']='-not yet defined-';
 $lang['OfficialBiography']='Official Biography';
+$lang['OfficialBiographyShort']='Bio';
 $lang['OlympicFont']='Name of Olympic Font';
 $lang['OlympicFont-use']='Use the Olympic Font';
 $lang['OneDayAfter']='+1 day';

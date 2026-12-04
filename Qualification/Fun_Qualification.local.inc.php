@@ -28,117 +28,37 @@ function CalcQualRank($Dist, $Event, $TourId=0) {
  * @param int $Dist
  * @return int: 0->ok, 1->errore
  */
-function CalcRank($Dist=0, $IncludeNullPoints=false)
-{
-	$Errore=0;
-
+function CalcRank($Dist=0, $IncludeNullPoints=false) {
+	$Error=1;
 	$affected=array();
-	if (MakeIndividuals($affected))
-	{
-		$Errore=1;
-	}
-	else
-	{
-		if(CalcQualRank($Dist,'%'))		//SOLO classifica di classe & divisione
-		{
-			$Errore=1;
-		}
-		else
-		{
-		// eventi a cui azzerare gli spareggi (oltre agli $affected)
-			$events=array();
-
-		// se la dist non è zero faccio la rank di distanza su tutti
-			if ($Dist!=0)
-			{
-				if (!Obj_RankFactory::create('Abs',array('events'=>'%','dist'=>$Dist))->calculate())
-				{
-					$Errore=1;
+	if (!MakeIndividuals($affected)) {
+		if(!CalcQualRank($Dist,'%')) {
+			if ($Dist!=0) {
+				if (Obj_RankFactory::create('Abs',array('dist'=>$Dist))->calculate()) {
+					$Error=0;
 				}
-			}
-			else
-			{
-			// salvo la tabella
-				if (CreateTmpIndAndSnap()==1)
-				{
-					$Errore=1;
-				}
-				else
-				{
-				// faccio la rank ma non tocco i valori già esistenti
-					$Opts=array('events'=>'%','dist'=>$Dist,'skipExisting'=>1);
-					if($IncludeNullPoints) {
-					    $Opts['includeNullPoints']=true;
-					}
-					if (!Obj_RankFactory::create('Abs', $Opts)->calculate())
-					{
-						$Errore=1;
-					}
-				// confronto con la vecchia tabella
-					$events=FindIndEventsWithSOChanged();
-
-					if ($events===false)
-					{
-						$Errore=1;
-					}
-					else
-					{
-						if (count($events)>0)
-						{
-							$affected=array_merge($affected,$events);
-						}
-
-					// azzero gli shootoff
-						foreach ($affected as $e)
-						{
-							$x=ResetShootoff($e,0,0);
-
-							if (!$x)
-								$Errore=1;
-						}
-
-						if ($Errore==0)
-						{
-						// adesso gli eventi senza spareggi (anche quelli che non provengono da questa elaborazione)
-							$events=array();
-							$q="
-								SELECT EvCode FROM Events
-								WHERE
-									EvTournament={$_SESSION['TourId']} AND EvTeamEvent=0 AND
-									EvShootOff=0 AND EvE1ShootOff=0 AND EvE2ShootOff=0
-							";
-							$r=safe_r_sql($q);
-
-							if (!$r)
-							{
-								$Errore=1;
-							}
-							else
-							{
-								while ($row=safe_fetch($r))
-								{
-									$events[]=$row->EvCode;
-								}
-
-							// ricalcolo la loro rank
-								if (count($events)>0)
-								{
-									if (!Obj_RankFactory::create('Abs',array('events'=>$events,'dist'=>$Dist))->calculate())
-									{
-										$Errore=1;
-									}
-								}
-							}
-
-						}
-					}
+			} else {
+				// calculate rank but do not change the so info
+                $Opts=array('dist'=>$Dist,'skipExisting'=>1);
+                if($IncludeNullPoints) {
+                    $Opts['includeNullPoints']=true;
+                }
+                $absCalcObj = Obj_RankFactory::create('Abs', $Opts);
+                if ($absCalcObj->calculate()) {
+                    $Error=0;
+                    foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                        if(!ResetShootoff($e,0,0)) {
+                            $Error=1;
+                        }
+                        for ($j = 1; $j <= 2; ++$j) {
+                            ResetElimRows($e, $j);
+                        }
+                    }
 				}
 			}
 		}
 	}
-
-	DropTmpInd();
-	return $Errore;
+	return $Error;
 }
 
 
@@ -286,53 +206,44 @@ function MakeIndividuals(&$affected, $tournament=0) {
 
 /**
  * MakeIndAbs()
- *
- * Crea una classifica assoluta (eventualemente mettendo a posto Individuals tramite MakeIndividuals())
- *
- * @param int[] $Dists: vettore delle distanze su cui operare. Se null la funzione lavora
- * 		su tutte le distanze della gara più sulla zero che significa abs totale
- * @return int: 0 nessun errore 1 altrimenti
+ * Create full results list for individuals
+ * @return int: 0 no errors, otherwise 1
  */
-function MakeIndAbs($Dists=null)
-{
-	$Errore=0;
+function MakeIndAbs() {
+	$Error=1;
 
-	if (is_null($Dists)) {
-	// scopro quante distanze ha la gara
-		$q="SELECT ToNumDist FROM Tournament WHERE ToId={$_SESSION['TourId']} ";
-		$r=safe_r_sql($q);
-
-		if (safe_num_rows($r)==1){
-			$row=safe_fetch($r);
-
-			for ($i=0;$i<=$row->ToNumDist;++$i) {
-                $Dists[] = $i;
+    $q="SELECT ToNumDist FROM Tournament WHERE ToId=".$_SESSION['TourId'];
+    $r=safe_r_sql($q);
+	if ($row=safe_fetch($r)) {
+        $affected = array();
+        if(!MakeIndividuals($affected)) {
+            if (count($affected) > 0) {
+                for($i=1; $i<=$row->ToNumDist; $i++) {
+                    $Error=0;
+                    if(!Obj_RankFactory::create('Abs', array('events' => $affected, 'dist' => $i))->calculate()) {
+                        $Error=1;
+                        break;
+                    }
+                }
+                if($Error==0) {
+                    $absCalcObj = Obj_RankFactory::create('Abs',  array('events' => $affected, 'dist' => 0));
+                    if ($absCalcObj->calculate()) {
+                        foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                            if(!ResetShootoff($e,0,0)) {
+                                $Errore=1;
+                            }
+                            for ($j = 1; $j <= 2; ++$j) {
+                                ResetElimRows($e, $j);
+                            }
+                        }
+                    } else {
+                        $Error=1;
+                    }
+                }
             }
-		} else {
-            return 1;
         }
-	}
-
-	$affected=array();
-
-	$x=MakeIndividuals($affected);
-
-	if (!$x) {
-		if(count($affected)>0) {
-			foreach ($Dists as $d) {
-				$y=Obj_RankFactory::create('Abs',array('events'=>$affected,'dist'=>$d))->calculate();
-
-				if (!$y) {
-					$Errore=1;
-					break;
-				}
-			}
-		}
-	} else {
-		$Errore=1;
-	}
-
-	return $Errore;
+    }
+	return $Error;
 }
 
 /*
@@ -386,18 +297,16 @@ function MakeTeams($Societa, $Category, $ToId=0) {
 		}
 
 	// Elimino le squadre della qualifica
-		$Delete = "DELETE FROM Teams
-            WHERE TeTournament=" . StrSafe_DB($ToId)
-			. (!is_null($Societa) ? ' AND TeCoId=' . StrSafe_DB($Societa)  : '')
-			. ((!is_null($Category) AND $TipoElaborazione==0) ? ' AND TeEvent=' . StrSafe_DB($Category) : '')
-			. " AND TeFinEvent='0'";
-		$Rs=safe_w_sql($Delete);
-        $Delete = "DELETE FROM TeamComponent  
-            WHERE TcTournament=" . StrSafe_DB($ToId)
-            . (!is_null($Societa) ? ' AND TcCoId=' . StrSafe_DB($Societa)  : '')
+		safe_w_sql("DELETE FROM Teams
+		    WHERE TeTournament=$ToId AND TeFinEvent=0 "
+            . (is_null($Societa) ? '' : " AND TeCoId=$Societa")
+            . ((!is_null($Category) AND $TipoElaborazione==0) ? " AND TeEvent=" . StrSafe_DB($Category) : '')
+            );
+		safe_w_sql("DELETE FROM TeamComponent
+		    WHERE TcTournament=$ToId AND TcFinEvent=0 "
+            . (is_null($Societa) ? '' : " AND TcCoId=$Societa")
             . ((!is_null($Category) AND $TipoElaborazione==0) ? ' AND TcEvent=' . StrSafe_DB($Category) : '')
-            . " AND TcFinEvent='0' ";
-        $Rs=safe_w_sql($Delete);
+            );
 
 		if($TipoElaborazione==0)	//Gare Standard
 		{
@@ -603,7 +512,7 @@ function MakeTeams($Societa, $Category, $ToId=0) {
 		elseif($TipoElaborazione==2)	// gare 3D
 		{
 			// Estraggo l'elenco delle persone
-			$Select = "SELECT EnTournament,EnId,IF(EnCountry2=0,EnCountry,EnCountry2) AS EnCountry, IF(((EnDivision='AI' OR EnDivision='AN') AND LEFT(EnClass,1)='J'),'AN',EnDivision) as Division, (LEFT(EnClass,1)='J') as Giovanile, EnClass AS Sex, QuScore,QuGold,QuXnine,QuHits
+			$Select = "SELECT EnTournament,EnId,IF(EnCountry2=0,EnCountry,EnCountry2) AS EnCountry, EnDivision as Division, EnClass AS Sex, QuScore,QuGold,QuXnine,QuHits
 				FROM Entries 
 			    INNER JOIN Qualifications ON EnId=QuId and QuScore>0 
 				inner join IrmTypes on IrmId=QuIrmType and IrmShowRank=1
@@ -657,7 +566,7 @@ function MakeTeams($Societa, $Category, $ToId=0) {
 						$XNines[$Peoples]=$MyRow->QuXnine;
 						$Hits[$Peoples]=$MyRow->QuHits;
 						// se ho proprio 4 persone faccio la squadra
-						if ($Peoples==3 OR ($MyRow->Giovanile AND $Peoples==2)) {
+						if ($Peoples==3) {
 							// Insert in Teams
 							$InsertT
 								= "INSERT INTO Teams (TeCoId,TeEvent,TeTournament,TeFinEvent,TeScore,TeGold,TeXNine,TeFinal,TeHits) "
@@ -689,7 +598,7 @@ function MakeTeams($Societa, $Category, $ToId=0) {
 									. ") ";
 								$RsTC[$i]=safe_w_sql($InsertTC);
 							}
-							if (!$RsT || !$RsTC[0] || !$RsTC[1] || !$RsTC[2] || (!$MyRow->Giovanile and !$RsTC[3])) {
+							if (!$RsT || !$RsTC[0] || !$RsTC[1] || !$RsTC[2] || !$RsTC[3]) {
                                 $Errore = 1;
                             }
 						}
@@ -1022,275 +931,38 @@ function DropTmpTeams() {
 	$Div e $Cl non devono essere null. se $Società è null allora il loro valore verrà ignorato.
 	Ritorna true se tutto ok, false altrimenti
 */
-function MakeTeamsAbs($Societa=null, $Div=null, $Cl=null, $ToId=0)/*,$MoreTeam=true*/ {
+function MakeTeamsAbs($Div=null, $Cl=null, $Ev=null, $ToId=0)/*,$MoreTeam=true*/ {
     global $CFG;
-
-	if(!$ToId) $ToId=$_SESSION['TourId'];
-    $Errore=0;
-    $events4abs = array();
-    // check if an overriding function exists
-    static $ToType, $ToLocRule, $ToSubRule, $ToYear;
-    if(!$ToType) {
-        $q=safe_r_sql("select ToType, ToLocRule, ToTypeSubRule, year(ToWhenTo) as ToYear  from Tournament where ToId={$ToId}");
-        $r=safe_fetch($q);
-        $ToType=$r->ToType;
-        $ToLocRule=$r->ToLocRule;
-        $ToSubRule=$r->ToTypeSubRule;
-        $ToYear=$r->ToYear;
+    $Error = 0;
+    if(!$ToId) {
+        $ToId=$_SESSION['TourId'];
     }
+    $evInfo = array();
+    if(!is_null($Ev)) {
+        $evInfo[] = $Ev;
+    } else if(!is_null($Div) and !is_null($Cl)){
+        $evInfo[] = array($Div, $Cl);
+    }
+    $events4abs = MakeTeamEligibles($evInfo, $ToId);
 
-    $TipoElaborazione=0;
+    $absCalcObj = Obj_RankFactory::create('AbsTeam', array(
+        'tournament' => $ToId,
+        'events' => $events4abs
+    ));
 
-    $Common=$CFG->DOCUMENT_PATH . "Modules/Sets/$ToLocRule/Functions/MakeTeamsAbs%s.php";
-    if(file_exists($file=sprintf($Common, "-$ToType-$ToSubRule-$ToYear"))
-        or file_exists($file=sprintf($Common, "-$ToType-$ToSubRule"))
-        or file_exists($file=sprintf($Common, "-$ToType"))
-        or file_exists($file=sprintf($Common, "-$ToSubRule-$ToYear"))
-        or file_exists($file=sprintf($Common, "-$ToSubRule"))
-        or file_exists($file=sprintf($Common, "-$ToYear"))
-        or file_exists($file=sprintf($Common, ""))
-    ) {
-        // the function is overridden...
-        require_once($file);
-
-
+    if ($absCalcObj->calculate()) {
+        foreach ($absCalcObj->getEventsRankChanged() as $e) {
+            if(!ResetShootoff($e,0,0)) {
+                $Error=1;
+            }
+            for ($j = 1; $j <= 2; ++$j) {
+                ResetElimRows($e, $j);
+            }
+        }
     } else {
-
-        if (is_null($Societa)) {
-            $Errore = CreateTmpTeamsAndSnap($ToId);
-
-            if ($Errore == 1)
-                return 1;
-        }
-
-        $Delete
-            = "DELETE FROM "
-            . "te, tc "
-            . "USING "
-            . "Teams AS te INNER JOIN TeamComponent AS tc "
-            . "ON te.TeCoId=tc.TcCoId AND te.TeEvent=tc.TcEvent AND te.TeTournament=tc.TcTournament AND te.TeFinEvent=tc.TcFinEvent  "
-            . "INNER JOIN ("
-            . "SELECT EcCode AS sqEcCode, EcTournament AS sqEcTournament "
-            . "FROM EventClass "
-            . "WHERE "
-            . "EcTournament=" . StrSafe_DB($ToId) . " AND EcTeamEvent<>0 "
-            . (!is_null($Societa) ? " AND EcClass=" . StrSafe_DB($Cl) . " AND EcDivision=" . StrSafe_DB($Div) . " " : "")
-            . ") AS sq ON te.TeEvent=sqEcCode AND te.TeTournament=sqEcTournament "
-            . "WHERE "
-            . "te.TeFinEvent=1 AND te.TeTournament=" . StrSafe_DB($ToId) . " "
-            . (!is_null($Societa) ? "AND te.TeCoId=" . StrSafe_DB($Societa) . " " : "");
-
-        $Rs = safe_w_sql($Delete);
-        //
-        // Estraggo la lista di eventi per le finali a squadre
-        $Select = "SELECT DISTINCT EcCode, EvPartialTeam, EvMultiTeam, EvMultiTeamNo, EvMixedTeam, EvTeamCreationMode, EvRunning, EvLockResults
-		FROM EventClass 
-	    INNER JOIN Events ON EcCode=EvCode AND EvTeamEvent=1 AND EcTeamEvent!='0' AND EcTournament=EvTournament 
-		WHERE EcTournament=" . StrSafe_DB($ToId);
-        if (!is_null($Societa)) {
-            $Select
-                .= " AND EcDivision=" . StrSafe_DB($Div) . " AND EcClass=" . StrSafe_DB($Cl) . " ";
-        }
-        $RsSel = safe_r_sql($Select);
-
-        if (safe_num_rows($RsSel) > 0) {
-            $ToCode = getCodeFromId($ToId);
-
-            while ($RowEv = safe_fetch($RsSel)) {
-                $EventCode = $RowEv->EcCode;
-                if (!in_array($EventCode, $events4abs)) {
-                    $events4abs[] = $EventCode;
-                }
-
-                $MyQuery = 'SELECT EcCode, EcTeamEvent, EcNumber, EcDivision, EcClass, EcSubClass, EcExtraAddons  '
-                    . ' FROM EventClass '
-                    . 'WHERE EcTournament = ' . StrSafe_DB($ToId) . ' AND EcTeamEvent!=0 and EcCode=' . StrSafe_DB($EventCode) . ' '
-                    . 'ORDER BY EcCode, EcTeamEvent, EcDivision, EcClass';
-                $RsDef = safe_r_sql($MyQuery);
-                if (!$RsDef) {
-                    $Errore = 1;
-                } else {
-                    $TeamDef = array();
-                    $TeamNum = array();
-                    while ($MyRowDef = safe_fetch($RsDef)) {
-                        if (!array_key_exists($MyRowDef->EcTeamEvent, $TeamDef))
-                            $TeamDef[$MyRowDef->EcTeamEvent] = array();
-                        $TeamDef[$MyRowDef->EcTeamEvent][] = array($MyRowDef->EcDivision, $MyRowDef->EcClass, $MyRowDef->EcSubClass, $MyRowDef->EcExtraAddons);
-                        $TeamPar[$MyRowDef->EcCode] = $RowEv->EvPartialTeam;
-
-                        if (!array_key_exists($MyRowDef->EcTeamEvent, $TeamNum))
-                            $TeamNum[$MyRowDef->EcTeamEvent] = $MyRowDef->EcNumber;
-
-                    }
-                    $tmp = array(array(),array(),array(),array());
-                    if($RowEv->EvLockResults) {
-                        foreach (range(1, $RowEv->EvLockResults) as $n) {
-                            $tmp[0][] = "QuD{$n}Score";
-                            $tmp[1][] = "QuD{$n}Gold";
-                            $tmp[2][] = "QuD{$n}Xnine";
-                            $tmp[3][] = "QuD{$n}Hits";
-                        }
-                        $tmp[0] = "(".implode('+', $tmp[0]).")";
-                        $tmp[1] = "(".implode('+', $tmp[1]).")";
-                        $tmp[2] = "(".implode('+', $tmp[2]).")";
-                        $tmp[3] = "(".implode('+', $tmp[3]).")";
-
-                    } else {
-                        $tmp = array('QuScore', 'QuGold', 'QuXnine', 'QuHits');
-                    }
-                    $MyQuery = 'select * from (';
-                    foreach ($TeamDef as $key => $value) {
-                        $ifc = ifSqlForCountry($RowEv->EvTeamCreationMode);
-                        $MyQuery .= "(SELECT {$ifc} AS Country, " . $key . " as CheQuery, EnId, EnSubTeam,
-						{$tmp[0]} as QuScore, {$tmp[1]} as QuGold, {$tmp[2]} as QuXnine, {$tmp[3]} as QuHits, " . ($RowEv->EvRunning == 1 ? "({$tmp[0]}/{$tmp[3]})" : "{$tmp[0]}") . " As ScoreCalc
-						FROM Entries 
-							INNER JOIN Qualifications ON EnId=QuId and (QuScore>0 or QuHits>0)
-						    inner join IrmTypes on IrmId=QuIrmType and IrmShowRank=1 
-						    LEFT JOIN ExtraData on EdId=EnId and EdType='P' "
-//*Taipei (TPE) 2017*/		. "INNER JOIN Countries ON {$ifc}=CoId AND EnTournament=CoTournament "
-                            . "WHERE EnAthlete=1 AND {$ifc}<>0 "
-                            . " AND " . ($RowEv->EvMixedTeam ? "EnTeamMixEvent" : "EnTeamFEvent") . "=1 "
-                            . " AND EnStatus <= 1 AND (QuScore!=0 OR QuHits!=0) AND EnTournament = " . StrSafe_DB($ToId) . " AND ";
-//*Taipei (TPE) 2017*/		$MyQuery .=  (($EventCode=="CM" AND $ToCode=="17UNI") ? " (" : "");
-                        $tmpQuery = array();
-                        foreach ($value as $vDef) {
-                            $tmpQuery[] = "(".
-                                "EnDivision='".$vDef[0]."' ".
-                                "AND EnClass='".$vDef[1]."' ".
-                                (empty($vDef[2]) ? "" : "AND EnSubClass='".$vDef[2]."' ").
-                                (empty($vDef[3]) ? "" : "AND (EdExtra & ".$vDef[3].") != 0").
-                                ")";
-                        }
-                        $MyQuery .= '(' . implode(' OR ', $tmpQuery) . ')';
-//*Taipei (TPE) 2017*/		$MyQuery .= (($EventCode=="CM" AND $ToCode=="17UNI") ? " OR (CONCAT(EnDivision, EnClass)='CW' AND CoCode IN ('GBR', 'GER', 'HKG', 'INA'))) " : "");
-                        $MyQuery .= (!is_null($Societa) ? " AND {$ifc}=" . StrSafe_DB($Societa) : '') . ') ';
-                        $MyQuery .= "UNION ALL ";
-                    }
-                    $MyQuery = substr($MyQuery, 0, -1 * strlen("UNION ALL "))
-                        . ") TeamEntries 
-					group by EnId, CheQuery
-					ORDER BY Country, EnSubTeam, CheQuery, ScoreCalc DESC, QuGold DESC, QuXnine DESC,EnId ASC ";
-                    //print $RowEv->EcCode . ":<br>" . $MyQuery. "<br><br>\n";//exit;
-                    $Rs = safe_r_sql($MyQuery);
-                    if (!$Rs) {
-                        $Errore = 1;
-                    } else {
-                        $CurTeam = 0;                                    //Codice team attuale
-                        $CurSubTeam = ($RowEv->EvMultiTeam ? 1 : 0);    //Codice Subteam attuale
-                        $CurSubQuery = 0;                                //Codice team attuale
-                        $TeamCount = array();            //contatore degli elementi trovati
-                        $CurComponent = array();        //Componenti della Squadra
-                        $Scores = array();
-                        $Golds = array();
-                        $XNines = array();
-                        $Hits = array();
-                        while ($MyRow = safe_fetch($Rs)) {
-                            // Change Team
-                            if ($CurTeam != $MyRow->Country or ($MyRow->EnSubTeam != 0 and $CurSubTeam != $MyRow->EnSubTeam)) {
-                                //If Partial Team I have to scroll the complete array
-                                if ($RowEv->EvPartialTeam == 1) {
-                                    foreach ($TeamCount as $k => $value) {
-                                        if (array_sum($TeamCount[$k]) > 0 and count($CurComponent[$k]) > 1 and ($k == 0 or ($k > 0 and $RowEv->EvMultiTeam != 0 and ($RowEv->EvMultiTeamNo == 0 or $RowEv->EvMultiTeamNo >= $k))))    //Insert Partial Team if not complete yet
-                                            WriteTeamAbs($CurTeam, $k, $CurComponent[$k], $EventCode, $Scores[$k], $Golds[$k], $XNines[$k], $Hits[$k], $ToId);
-                                    }
-                                }
-                                $CurTeam = $MyRow->Country;
-                                $CurSubTeam = ($MyRow->EnSubTeam != 0 ? $MyRow->EnSubTeam : ($RowEv->EvMultiTeam ? 1 : 0));
-                                $CurSubQuery = $MyRow->CheQuery;
-                                $TeamCount = array();
-                                $CurComponent = array();
-                                $Scores = array();
-                                $Golds = array();
-                                $XNines = array();
-                                $Hits = array();
-                                $TeamCount[$CurSubTeam] = $TeamNum;
-                                $CurComponent[$CurSubTeam] = array();
-                                $Scores[$CurSubTeam] = array();
-                                $Golds[$CurSubTeam] = array();
-                                $XNines[$CurSubTeam] = array();
-                                $Hits[$CurSubTeam] = array();
-                            }
-                            //Multiteam Management
-                            if ($MyRow->EnSubTeam == 0 and $RowEv->EvMultiTeam and ($TeamCount[$CurSubTeam][$MyRow->CheQuery] == 0 || $CurSubQuery != $MyRow->CheQuery)) {
-                                if ($CurSubQuery == $MyRow->CheQuery) {
-                                    $CurSubTeam++;
-                                } else {
-                                    $CurSubTeam = 1;
-                                }
-
-                                if (empty($TeamCount[$CurSubTeam])) {
-                                    $TeamCount[$CurSubTeam] = $TeamNum;
-                                    $CurComponent[$CurSubTeam] = array();
-                                    $Scores[$CurSubTeam] = array();
-                                    $Golds[$CurSubTeam] = array();
-                                    $XNines[$CurSubTeam] = array();
-                                    $Hits[$CurSubTeam] = array();
-                                }
-                                $CurSubQuery = $MyRow->CheQuery;        //Manage the subQueryCounter
-                            }
-                            //Looking for team components
-                            if (array_sum($TeamCount[$CurSubTeam]) > 0) {
-                                if ($TeamCount[$CurSubTeam][$MyRow->CheQuery] > 0) {
-                                    if (!in_array($MyRow->EnId, $CurComponent[$CurSubTeam])) {
-                                        $CurComponent[$CurSubTeam][] = $MyRow->EnId;
-                                        $Scores[$CurSubTeam][] = $MyRow->QuScore;
-                                        $Golds[$CurSubTeam][] = $MyRow->QuGold;
-                                        $XNines[$CurSubTeam][] = $MyRow->QuXnine;
-                                        $Hits[$CurSubTeam][] = $MyRow->QuHits;
-                                        $TeamCount[$CurSubTeam][$MyRow->CheQuery]--;
-                                        //If we have everybody, we save....
-                                        if (array_sum($TeamCount[$CurSubTeam]) == 0 and ($RowEv->EvMultiTeamNo == 0 or $RowEv->EvMultiTeamNo >= $CurSubTeam)) {
-                                            WriteTeamAbs($CurTeam, $CurSubTeam, $CurComponent[$CurSubTeam], $EventCode, $Scores[$CurSubTeam], $Golds[$CurSubTeam], $XNines[$CurSubTeam], $Hits[$CurSubTeam], $ToId);
-                                        }
-                                    }
-                                }
-                            }
-
-                        }
-                        //If Partial Team I have to scroll the complete array
-                        if ($RowEv->EvPartialTeam == 1) {
-                            foreach ($TeamCount as $k => $value) {
-                                //Insert Partial Team if not complete yet
-                                if (array_sum($TeamCount[$k]) > 0 and count($CurComponent[$k]) > 1 and ($k == 0 or ($k > 0 and $RowEv->EvMultiTeam != 0 and ($RowEv->EvMultiTeamNo == 0 or $RowEv->EvMultiTeamNo >= $k)))) {
-                                    WriteTeamAbs($CurTeam, $k, $CurComponent[$k], $EventCode, $Scores[$k], $Golds[$k], $XNines[$k], $Hits[$k], $ToId);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Obj_RankFactory::create('AbsTeam', array(
-            'tournament' => $ToId,
-            'events' => $events4abs
-        ))->calculate();
-
-        if ($Errore == 0 and is_null($Societa)) {
-            $tmp = FindTeamEventsWithNull($ToId);
-            if ($tmp === false) {
-                $Errore = 1;
-            } else {
-                $Errore = SetupShootoff($tmp, $ToId);
-
-                if ($Errore == 0) {
-                    $toRemove = SetupTeamsRank($tmp, $ToId);
-
-                    if ($toRemove !== false) {
-                        foreach ($toRemove as $e) {
-                            if (($x = array_search($e, $events4abs)) !== false) {
-                                unset($events4abs[$x]);
-                            }
-                        }
-                    }
-                }
-            }
-            DropTmpTeams();
-        }
-        foreach ($events4abs as $eventAbs) {
-            runJack("QRRankUpdate", $ToId, array("Event" => $eventAbs, "Team" => 1, "TourId" => $ToId));
-        }
+        $Error=1;
     }
-	return $Errore;
+	return $Error;
 }
 
 function MakeTeamsRun($Event, $ToId=0)/*,$MoreTeam=true*/ {
@@ -1509,13 +1181,12 @@ function WriteTeamAbs($CurTeam,$CurSubTeam,$CurComponent,$EventCode,$Scores,$Gol
 //		print $InsertQuery . '<br><br>';
 }
 
-	function ExportLSTInd()
-	{
-		$options=array('dist' => 0);
+function ExportLSTInd() {
+    $options=array('dist' => 0);
 
-		$rank=Obj_RankFactory::create('DivClass',$options);
-		$rank->read();
-		$rankData=$rank->getData();
+    $rank=Obj_RankFactory::create('DivClass',$options);
+    $rank->read();
+    $rankData=$rank->getData();
 
 		$MyHeader = array
 		(
@@ -1534,178 +1205,177 @@ function WriteTeamAbs($CurTeam,$CurSubTeam,$CurComponent,$EventCode,$Scores,$Gol
 			'X/9' => 4
 		);
 
-		$StrData = '';
+    $StrData = '';
 
 
-		if (count($rankData['sections'])>0)
-		{
-		// gli eventi
-			$StrData.="\n";
-			foreach ($rankData['sections'] as $section)
-			{
-				$StrData.="\n".$section['meta']['descr']."\n\n";
+    if (count($rankData['sections'])>0)
+    {
+    // gli eventi
+        $StrData.="\n";
+        foreach ($rankData['sections'] as $section)
+        {
+            $StrData.="\n".$section['meta']['descr']."\n\n";
 
-				foreach ($MyHeader as $Key => $Value)
-				{
-					if ($Key!='~Dist')
-					{
-						$StrData.= str_pad($Key,$Value,' ',STR_PAD_RIGHT);
-					}
-					else
-					{
-						foreach ($section['meta']['fields'] as $k=>$f)
-						{
-							//print $k .' - ' . $f."\n";
-							if (substr($k,0,5)=='dist_' AND $f!='')
-							{
-								$StrData.= str_pad($f,$Value,' ',STR_PAD_RIGHT);
-							}
-						}
+            foreach ($MyHeader as $Key => $Value)
+            {
+                if ($Key!='~Dist')
+                {
+                    $StrData.= str_pad($Key,$Value,' ',STR_PAD_RIGHT);
+                }
+                else
+                {
+                    foreach ($section['meta']['fields'] as $k=>$f)
+                    {
+                        //print $k .' - ' . $f."\n";
+                        if (substr($k,0,5)=='dist_' AND $f!='')
+                        {
+                            $StrData.= str_pad($f,$Value,' ',STR_PAD_RIGHT);
+                        }
+                    }
 
-					}
-				}
-				$StrData.="\n";
+                }
+            }
+            $StrData.="\n";
 
-			// i tizi
-				if (count($section['items'])>0)
-				{
-					foreach ($section['items'] as $item)
-					{
-						$StrData.= str_pad($item['rank'],$MyHeader['Pos'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad($item['target'],$MyHeader['Num'],' ',STR_PAD_RIGHT);
-						$cc='';
-						if ($item['ageclass']!=$item['class'])
-							$cc=$item['ageclass'];
-						$StrData.= str_pad($cc,$MyHeader['Cl'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad($item['subclass'],$MyHeader['Ct'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad($item['session'],$MyHeader['Tu'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad(stripslashes(substr($item['athlete'],0,$MyHeader['Cognome-Nome'])),$MyHeader['Cognome-Nome'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad(substr($item['countryCode'],0,2) . '/' . substr($item['countryCode'],2),$MyHeader['Sigla'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad(stripslashes(substr($item['countryName'],0,$MyHeader['Societa'])),$MyHeader['Societa'],' ',STR_PAD_RIGHT);
-						foreach ($item as $k=>$f)
-						{
-							if (substr($k,0,5)=='dist_' AND $f!='0|0|0|0')
-							{
-								list($r,$s,$g,$x)=explode('|',$f);
-								$StrData.= str_pad($s . '-' . str_pad($r,'2','0',STR_PAD_LEFT),$MyHeader['~Dist'],' ',STR_PAD_RIGHT);
-							}
-						}
-						$StrData.= str_pad($item['score'],$MyHeader['Totale'],' ',STR_PAD_RIGHT);
-						$tmp = str_pad($item['gold'],2,'0',STR_PAD_LEFT);
-						$StrData.= str_pad($tmp,$MyHeader['O'],' ',STR_PAD_RIGHT);
-						$tmp = str_pad($item['xnine'],2,'0',STR_PAD_LEFT);
-						$StrData.= str_pad($tmp,$MyHeader['X/9'],' ',STR_PAD_RIGHT);
-						$StrData.= "\n";
-					}
-				}
-			}
-		}
+        // i tizi
+            if (count($section['items'])>0)
+            {
+                foreach ($section['items'] as $item)
+                {
+                    $StrData.= str_pad($item['rank'],$MyHeader['Pos'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad($item['target'],$MyHeader['Num'],' ',STR_PAD_RIGHT);
+                    $cc='';
+                    if ($item['ageclass']!=$item['class'])
+                        $cc=$item['ageclass'];
+                    $StrData.= str_pad($cc,$MyHeader['Cl'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad($item['subclass'],$MyHeader['Ct'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad($item['session'],$MyHeader['Tu'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad(stripslashes(substr($item['athlete'],0,$MyHeader['Cognome-Nome'])),$MyHeader['Cognome-Nome'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad(substr($item['countryCode'],0,2) . '/' . substr($item['countryCode'],2),$MyHeader['Sigla'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad(stripslashes(substr($item['countryName'],0,$MyHeader['Societa'])),$MyHeader['Societa'],' ',STR_PAD_RIGHT);
+                    foreach ($item as $k=>$f)
+                    {
+                        if (substr($k,0,5)=='dist_' AND $f!='0|0|0|0')
+                        {
+                            list($r,$s,$g,$x)=explode('|',$f);
+                            $StrData.= str_pad($s . '-' . str_pad($r,'2','0',STR_PAD_LEFT),$MyHeader['~Dist'],' ',STR_PAD_RIGHT);
+                        }
+                    }
+                    $StrData.= str_pad($item['score'],$MyHeader['Totale'],' ',STR_PAD_RIGHT);
+                    $tmp = str_pad($item['gold'],2,'0',STR_PAD_LEFT);
+                    $StrData.= str_pad($tmp,$MyHeader['O'],' ',STR_PAD_RIGHT);
+                    $tmp = str_pad($item['xnine'],2,'0',STR_PAD_LEFT);
+                    $StrData.= str_pad($tmp,$MyHeader['X/9'],' ',STR_PAD_RIGHT);
+                    $StrData.= "\n";
+                }
+            }
+        }
+    }
 
-		return $StrData;
-	}
+    return $StrData;
+}
 
-	function ExportLSTTeam()
-	{
-		$options=array('dist'=>0);
+function ExportLSTTeam() {
+    $options=array('dist'=>0);
 
-		$rank=Obj_RankFactory::create('DivClassTeam',$options);
-		$rank->read();
-		$rankData=$rank->getData();
+    $rank=Obj_RankFactory::create('DivClassTeam',$options);
+    $rank->read();
+    $rankData=$rank->getData();
 
-		$MyHeader = array
-		(
-			'Pos' => 8,
-			'Sigla' => 11,
-			'Societa' => 26,
-			'Cod.Tessera' => 13,
-			'Div' => 5,
-			'Cl' => 5,
-			'Clg' => 5,
-			'Ct' => 3,
-			'Cognome-Nome' => 27,
-			'Totale' => 8,
-			'O' => 6,
-			'X/9' => 6
-		);
+    $MyHeader = array
+    (
+        'Pos' => 8,
+        'Sigla' => 11,
+        'Societa' => 26,
+        'Cod.Tessera' => 13,
+        'Div' => 5,
+        'Cl' => 5,
+        'Clg' => 5,
+        'Ct' => 3,
+        'Cognome-Nome' => 27,
+        'Totale' => 8,
+        'O' => 6,
+        'X/9' => 6
+    );
 
-		$TotPad = 0;
-		foreach ($MyHeader as $Key => $Value)
-		{
-			if($Key=='Totale')
-				break;
+    $TotPad = 0;
+    foreach ($MyHeader as $Key => $Value)
+    {
+        if($Key=='Totale')
+            break;
 
-			$TotPad+=$Value;
-		}
+        $TotPad+=$Value;
+    }
 
-		$StrData = '';
+    $StrData = '';
 
-		if (count($rankData['sections'])>0)
-		{
-		// gli eventi
-			$StrData.="\n";
-			foreach ($rankData['sections'] as $section)
-			{
-				$StrData.="\n".$section['meta']['descr']."\n\n";
+    if (count($rankData['sections'])>0)
+    {
+    // gli eventi
+        $StrData.="\n";
+        foreach ($rankData['sections'] as $section)
+        {
+            $StrData.="\n".$section['meta']['descr']."\n\n";
 
-				foreach ($MyHeader as $Key => $Value)
-				{
-					$StrData.= str_pad($Key,$Value,' ',STR_PAD_RIGHT);
-				}
-				$StrData.= "\n";
+            foreach ($MyHeader as $Key => $Value)
+            {
+                $StrData.= str_pad($Key,$Value,' ',STR_PAD_RIGHT);
+            }
+            $StrData.= "\n";
 
-			// i team
-				if (count($section['items'])>0)
-				{
-					foreach ($section['items'] as $item)
-					{
-						$StrData.= str_pad($item['rank'],$MyHeader['Pos'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad(substr($item['countryCode'],0,2) . '/' . substr($item['countryCode'],2),$MyHeader['Sigla'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad(stripslashes($item['countryName']),$MyHeader['Societa'],' ',STR_PAD_RIGHT);
+        // i team
+            if (count($section['items'])>0)
+            {
+                foreach ($section['items'] as $item)
+                {
+                    $StrData.= str_pad($item['rank'],$MyHeader['Pos'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad(substr($item['countryCode'],0,2) . '/' . substr($item['countryCode'],2),$MyHeader['Sigla'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad(stripslashes($item['countryName']),$MyHeader['Societa'],' ',STR_PAD_RIGHT);
 
-					/*
-					 * I membri del team.
-					 * Il primo lo scrivo fuori dal ciclo, gli altri li faccio ciclare
-					 */
-						$StrData.= str_pad($item['athletes'][0]['bib'],$MyHeader['Cod.Tessera'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad($item['athletes'][0]['div'],$MyHeader['Div'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad($item['athletes'][0]['class'],$MyHeader['Cl'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad($item['athletes'][0]['ageclass'],$MyHeader['Clg'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad($item['athletes'][0]['subclass'],$MyHeader['Ct'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad(stripslashes(substr($item['athletes'][0]['athlete'],0,$MyHeader['Cognome-Nome'])) ,$MyHeader['Cognome-Nome'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad(str_pad($item['athletes'][0]['quscore'],4,' ',STR_PAD_LEFT),$MyHeader['Totale'],' ',STR_PAD_RIGHT);
-					// per ora due *
-						$StrData.= str_pad(str_pad($item['athletes'][0]['qugold'],3,' ',STR_PAD_LEFT),$MyHeader['O'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad(str_pad($item['athletes'][0]['quxnine'],3,' ',STR_PAD_LEFT),$MyHeader['X/9'],' ',STR_PAD_RIGHT);
-						$StrData.= "\n";
-					// gli altri membri del team
-						for ($i=1;$i<count($item['athletes']);++$i)
-						{
-							$StrData.= str_repeat(' ',($MyHeader['Pos']+$MyHeader['Sigla']+$MyHeader['Societa']));
-							$StrData.= str_pad($item['athletes'][$i]['bib'],$MyHeader['Cod.Tessera'],' ',STR_PAD_RIGHT);
-							$StrData.= str_pad($item['athletes'][$i]['div'],$MyHeader['Div'],' ',STR_PAD_RIGHT);
-							$StrData.= str_pad($item['athletes'][$i]['class'],$MyHeader['Cl'],' ',STR_PAD_RIGHT);
-							$StrData.= str_pad($item['athletes'][$i]['ageclass'],$MyHeader['Clg'],' ',STR_PAD_RIGHT);
-							$StrData.= str_pad($item['athletes'][$i]['subclass'],$MyHeader['Ct'],' ',STR_PAD_RIGHT);
-							$StrData.= str_pad(stripslashes(substr($item['athletes'][$i]['athlete'],0,$MyHeader['Cognome-Nome'])) ,$MyHeader['Cognome-Nome'],' ',STR_PAD_RIGHT);
-							$StrData.= str_pad(str_pad($item['athletes'][$i]['quscore'],4,' ',STR_PAD_LEFT),$MyHeader['Totale'],' ',STR_PAD_RIGHT);
-						// per ora due *
-							$StrData.= str_pad(str_pad($item['athletes'][$i]['qugold'],3,' ',STR_PAD_LEFT),$MyHeader['O'],' ',STR_PAD_RIGHT);
-							$StrData.= str_pad(str_pad($item['athletes'][$i]['quxnine'],3,' ',STR_PAD_LEFT),$MyHeader['X/9'],' ',STR_PAD_RIGHT);
-							$StrData.= "\n";
-						}
-					// il totale
-						$StrData.= str_repeat(' ',$TotPad);
-						$StrData.= str_pad(str_pad($item['score'],4,' ',STR_PAD_LEFT),$MyHeader['Totale'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad(str_pad($item['gold'],3,' ',STR_PAD_LEFT),$MyHeader['O'],' ',STR_PAD_RIGHT);
-						$StrData.= str_pad(str_pad($item['xnine'],3,' ',STR_PAD_LEFT),$MyHeader['X/9'],' ',STR_PAD_RIGHT);
-						$StrData.= "\n\n";
-					}
-				}
-			}
-		}
+                /*
+                 * I membri del team.
+                 * Il primo lo scrivo fuori dal ciclo, gli altri li faccio ciclare
+                 */
+                    $StrData.= str_pad($item['athletes'][0]['bib'],$MyHeader['Cod.Tessera'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad($item['athletes'][0]['div'],$MyHeader['Div'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad($item['athletes'][0]['class'],$MyHeader['Cl'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad($item['athletes'][0]['ageclass'],$MyHeader['Clg'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad($item['athletes'][0]['subclass'],$MyHeader['Ct'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad(stripslashes(substr($item['athletes'][0]['athlete'],0,$MyHeader['Cognome-Nome'])) ,$MyHeader['Cognome-Nome'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad(str_pad($item['athletes'][0]['quscore'],4,' ',STR_PAD_LEFT),$MyHeader['Totale'],' ',STR_PAD_RIGHT);
+                // per ora due *
+                    $StrData.= str_pad(str_pad($item['athletes'][0]['qugold'],3,' ',STR_PAD_LEFT),$MyHeader['O'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad(str_pad($item['athletes'][0]['quxnine'],3,' ',STR_PAD_LEFT),$MyHeader['X/9'],' ',STR_PAD_RIGHT);
+                    $StrData.= "\n";
+                // gli altri membri del team
+                    for ($i=1;$i<count($item['athletes']);++$i)
+                    {
+                        $StrData.= str_repeat(' ',($MyHeader['Pos']+$MyHeader['Sigla']+$MyHeader['Societa']));
+                        $StrData.= str_pad($item['athletes'][$i]['bib'],$MyHeader['Cod.Tessera'],' ',STR_PAD_RIGHT);
+                        $StrData.= str_pad($item['athletes'][$i]['div'],$MyHeader['Div'],' ',STR_PAD_RIGHT);
+                        $StrData.= str_pad($item['athletes'][$i]['class'],$MyHeader['Cl'],' ',STR_PAD_RIGHT);
+                        $StrData.= str_pad($item['athletes'][$i]['ageclass'],$MyHeader['Clg'],' ',STR_PAD_RIGHT);
+                        $StrData.= str_pad($item['athletes'][$i]['subclass'],$MyHeader['Ct'],' ',STR_PAD_RIGHT);
+                        $StrData.= str_pad(stripslashes(substr($item['athletes'][$i]['athlete'],0,$MyHeader['Cognome-Nome'])) ,$MyHeader['Cognome-Nome'],' ',STR_PAD_RIGHT);
+                        $StrData.= str_pad(str_pad($item['athletes'][$i]['quscore'],4,' ',STR_PAD_LEFT),$MyHeader['Totale'],' ',STR_PAD_RIGHT);
+                    // per ora due *
+                        $StrData.= str_pad(str_pad($item['athletes'][$i]['qugold'],3,' ',STR_PAD_LEFT),$MyHeader['O'],' ',STR_PAD_RIGHT);
+                        $StrData.= str_pad(str_pad($item['athletes'][$i]['quxnine'],3,' ',STR_PAD_LEFT),$MyHeader['X/9'],' ',STR_PAD_RIGHT);
+                        $StrData.= "\n";
+                    }
+                // il totale
+                    $StrData.= str_repeat(' ',$TotPad);
+                    $StrData.= str_pad(str_pad($item['score'],4,' ',STR_PAD_LEFT),$MyHeader['Totale'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad(str_pad($item['gold'],3,' ',STR_PAD_LEFT),$MyHeader['O'],' ',STR_PAD_RIGHT);
+                    $StrData.= str_pad(str_pad($item['xnine'],3,' ',STR_PAD_LEFT),$MyHeader['X/9'],' ',STR_PAD_RIGHT);
+                    $StrData.= "\n\n";
+                }
+            }
+        }
+    }
 
-		return $StrData;
-	}
+    return $StrData;
+}
 
 	function recalSnapshot($Session, $Distance, $fromTarget, $toTarget) {
 		CheckTourSession();
@@ -1727,16 +1397,16 @@ function WriteTeamAbs($CurTeam,$CurSubTeam,$CurComponent,$EventCode,$Scores,$Gol
 		return 0;
 	}
 
-	function useArrowsSnapshot($Session, $Distance, $fromTarget, $toTarget, $numArrows) {
-		CheckTourSession();
+function useArrowsSnapshot($Session, $Distance, $fromTarget, $toTarget, $numArrows) {
+    CheckTourSession();
 
-		$Select
-			= "SELECT EnId as ID, ". $Distance . " AS Distance, ";
-		for($i=1; $i<$Distance; $i++)
-			$Select .= "QuD" . $i . "Hits+";
-		$Select .= $numArrows . " AS TotHits, ";
+    $Select
+        = "SELECT EnId as ID, ". $Distance . " AS Distance, ";
+    for($i=1; $i<$Distance; $i++)
+        $Select .= "QuD" . $i . "Hits+";
+    $Select .= $numArrows . " AS TotHits, ";
 
-		$Select .= "SUBSTRING(QuD" . $Distance . "ArrowString,1," . $numArrows . ") AS TotArrowString, ";
+    $Select .= "SUBSTRING(QuD" . $Distance . "ArrowString,1," . $numArrows . ") AS TotArrowString, ";
 
 		$Select	.= "IF(TfGoldsChars" . $Distance . "='',IF(TfGoldsChars='',ToGoldsChars,TfGoldsChars),TfGoldsChars" . $Distance . ") AS TtGolds, IF(TfXNineChars" . $Distance . "='',IF(TfXNineChars='',ToXNineChars,TfXNineChars),TfXNineChars" . $Distance . ") AS TtXNine, QuTimeStamp as Tstamp 
 			FROM Entries 
@@ -1747,27 +1417,27 @@ function WriteTeamAbs($CurTeam,$CurSubTeam,$CurComponent,$EventCode,$Scores,$Gol
 			AND QuTarget>=" . intval($fromTarget) . " AND QuTarget<=" . intval($toTarget) . " 
 			ORDER BY QuSession, QuTarget, QuLetter ";
 
-		//echo $Select."<br><br>";exit;
-		$Rs=safe_r_sql($Select);
-		if (safe_num_rows($Rs)>0) {
-			while ($myRow=safe_fetch($Rs)) {
-				list($Score,$Gold,$XNine)=ValutaArrowStringGX($myRow->TotArrowString,$myRow->TtGolds,$myRow->TtXNine);
-				$Select
-					= "REPLACE INTO ElabQualifications VALUES("
-					. StrSafe_DB($myRow->ID) . ", "
-					. StrSafe_DB($myRow->TotHits) . ", "
-					. StrSafe_DB($myRow->Distance) . ", "
-					. StrSafe_DB($Score) . ", "
-					. StrSafe_DB($numArrows) . ", "
-					. StrSafe_DB($Gold) . ", "
-					. StrSafe_DB($XNine) . ", "
-					. StrSafe_DB($myRow->Tstamp) . ")";
-				if(strlen(rtrim($myRow->TotArrowString))==$numArrows)
-					$RsUpdate=safe_w_sql($Select);
-			}
-		}
-		return $numArrows;
-	}
+    //echo $Select."<br><br>";exit;
+    $Rs=safe_r_sql($Select);
+    if (safe_num_rows($Rs)>0) {
+        while ($myRow=safe_fetch($Rs)) {
+            list($Score,$Gold,$XNine)=ValutaArrowStringGX($myRow->TotArrowString,$myRow->TtGolds,$myRow->TtXNine);
+            $Select
+                = "REPLACE INTO ElabQualifications VALUES("
+                . StrSafe_DB($myRow->ID) . ", "
+                . StrSafe_DB($myRow->TotHits) . ", "
+                . StrSafe_DB($myRow->Distance) . ", "
+                . StrSafe_DB($Score) . ", "
+                . StrSafe_DB($numArrows) . ", "
+                . StrSafe_DB($Gold) . ", "
+                . StrSafe_DB($XNine) . ", "
+                . StrSafe_DB($myRow->Tstamp) . ")";
+            if(strlen(rtrim($myRow->TotArrowString))==$numArrows)
+                $RsUpdate=safe_w_sql($Select);
+        }
+    }
+    return $numArrows;
+}
 
 function useArrowsSnapshotTarget($Distance, $Sessiom, $Target, $Letter, $numArrows) {
 	CheckTourSession();
@@ -1821,35 +1491,23 @@ function useArrowsSnapshotTarget($Distance, $Sessiom, $Target, $Letter, $numArro
 	}
 
 /**
- * Come quella con join ma riceve il parametro per decidere come il team viene creato
- * @param int $mode: modalità
- * @return string: if sql da includere nelle query
+ * Return the SQL based on TeamCreationMode
+ * @param int $mode: TeamCreationMode value
+ * @return string: team column selection SQL
  */
-	function ifSqlForCountry($mode=0)
-	{
-		$q="";
-
-		switch ($mode)
-		{
-			case 0:
-				$q=" IF(EnCountry2=0,EnCountry,EnCountry2) ";
-				break;
-			case 1:
-				$q=" EnCountry ";
-				break;
-			case 2:
-				$q=" EnCountry2 ";
-				break;
-			case 3:
-				$q=" EnCountry3 ";
-				break;
-			default:
-				$q=" IF(EnCountry2=0,EnCountry,EnCountry2) ";
-
-		}
-
-		return $q;
-	}
+function ifSqlForCountry($mode=0) {
+    switch ($mode) {
+        case 0:
+            return " IF(EnCountry2=0,EnCountry,EnCountry2) ";
+        case 1:
+            return " EnCountry ";
+        case 2:
+            return " EnCountry2 ";
+        case 3:
+            return " EnCountry3 ";
+    }
+    return " IF(EnCountry2=0,EnCountry,EnCountry2) ";
+}
 
 function GetEvents($Type='I', $tour=0) {
 	if($tour==0 AND $_SESSION['TourId']!=0) {
@@ -1910,44 +1568,26 @@ function recalculateIndividualFinals($enIds=array(), $reqDist=-1, $ToId=0) {
     $q=safe_r_SQL($Sql);
     if($r=safe_fetch($q) and !empty($r->lstEv)) {
         $evArray = explode(',',$r->lstEv);
-        $evSoEvents = array();
-        //save actual status for events with S.O. Solved in case of full rank recalculation
-        if($reqDist <= 0) {
-            MakeIndividuals($evArray);
-            $Sql = "SELECT IndId, IndEvent, IndSO 
-                FROM `Individuals`
-                INNER JOIN `Events` On IndTournament=EvTournament and IndEvent=EvCode 
-                WHERE EvCode IN ('".implode("','",$evArray)."') AND EvTeamEvent=0 AND EvTournament={$ToId} AND  (EvShootOff!=0 or EvE1ShootOff!=0 or EvE2ShootOff!=0) and IndSO!=0";
-            $q=safe_r_SQL($Sql);
-            while($r=safe_fetch($q)) {
-                if(!array_key_exists($r->IndEvent,$evSoEvents)) {
-                    $evSoEvents[$r->IndEvent]=array();
-                }
-                $evSoEvents[$r->IndEvent][$r->IndId] = $r->IndSO;
-            }
-        }
+        MakeIndividuals($evArray);
         if($reqDist === -1 OR $reqDist>$r->ToNumDist) {
-            for ($dist = 0; $dist <= $r->ToNumDist; $dist++) {
+            for ($dist = 1; $dist <= $r->ToNumDist; $dist++) {
                 Obj_RankFactory::create('Abs',array('tournament' => $ToId, 'events'=>$evArray, 'dist'=>$dist))->calculate();
             }
-        } else {
+        } else if($reqDist>0) {
             Obj_RankFactory::create('Abs',array('tournament' => $ToId, 'events'=>$evArray, 'dist'=>$reqDist))->calculate();
         }
         //check S.o. after full rank recalculation
-        if($reqDist <= 0 and count(array_keys($evSoEvents))!=0) {
-            $Sql = "SELECT IndId, IndEvent, IndSO 
-                FROM `Individuals`
-                INNER JOIN `Events` On IndTournament=EvTournament and IndEvent=EvCode 
-                WHERE EvCode IN ('".implode("','",array_keys($evSoEvents))."') AND EvTeamEvent=0 AND EvTournament={$ToId} AND  (EvShootOff!=0 or EvE1ShootOff!=0 or EvE2ShootOff!=0) and IndSO!=0";
-            $q=safe_r_SQL($Sql);
-            $resetSoList=array();
-            while($r=safe_fetch($q)) {
-                if(!array_key_exists($r->IndId, $evSoEvents[$r->IndEvent]) OR $evSoEvents[$r->IndEvent][$r->IndId]!=$r->IndSO) {
-                    $resetSoList[] = $r->IndEvent;
+        if($reqDist <= 0) {
+            $absCalcObj = Obj_RankFactory::create('Abs', array('tournament' => $ToId, 'events'=>$evArray, 'dist'=>0));
+            if ($absCalcObj->calculate()) {
+                foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                    if(!ResetShootoff($e,0,0)) {
+                        $Errore=1;
+                    }
+                    for ($j = 1; $j <= 2; ++$j) {
+                        ResetElimRows($e, $j);
+                    }
                 }
-            }
-            foreach (array_unique($resetSoList) as $ev) {
-                ResetShootoff($ev,0, 0, $ToId);
             }
         }
     }
@@ -1979,6 +1619,215 @@ function recalculateTeamFinals($enIds=array(), $ToId=0) {
         WHERE EnId IN (".implode(',',$enIds).") and ToId={$ToId}";
     $q = safe_r_SQL($Sql);
     if($r = safe_fetch($q)) {
-        MakeTeamsAbs(null, $r->lstDiv, $r->lstCls, $ToId);
+        MakeTeamsAbs($r->lstDiv, $r->lstCls, null, $ToId);
     }
+}
+
+function MakeTeamEligibles($EvInfo=array(), $ToId=0) {
+    global $CFG;
+    if(!$ToId) {
+        $ToId = $_SESSION['TourId'];
+    }
+    $ev2Recalculate = array();
+    // check if an overriding function exists
+    static $ToType, $ToLocRule, $ToSubRule, $ToYear;
+    if(!$ToType) {
+        $q=safe_r_sql("select ToType, ToLocRule, ToTypeSubRule, year(ToWhenTo) as ToYear  from Tournament where ToId={$ToId}");
+        $r=safe_fetch($q);
+        $ToType=$r->ToType;
+        $ToLocRule=$r->ToLocRule;
+        $ToSubRule=$r->ToTypeSubRule;
+        $ToYear=$r->ToYear;
+    }
+
+    $Common=$CFG->DOCUMENT_PATH . "Modules/Sets/$ToLocRule/Functions/MakeTeamEligibles%s.php";
+    if(file_exists($file=sprintf($Common, "-$ToType-$ToSubRule-$ToYear"))
+        or file_exists($file=sprintf($Common, "-$ToType-$ToSubRule"))
+        or file_exists($file=sprintf($Common, "-$ToType"))
+        or file_exists($file=sprintf($Common, "-$ToSubRule-$ToYear"))
+        or file_exists($file=sprintf($Common, "-$ToSubRule"))
+        or file_exists($file=sprintf($Common, "-$ToYear"))
+        or file_exists($file=sprintf($Common, ""))
+    ) {
+        require_once($file);         // the function is overridden...
+    } else {
+        $Sql = "DELETE FROM Teams WHERE `TeTournament`=$ToId and `TeFinEvent`=1 and `TeEvent` not in (
+            SELECT `EvCode` FROM `Events` WHERE `EvTournament`=$ToId AND `EvTeamEvent`=1)";
+        safe_w_sql($Sql);
+        $Sql = "DELETE FROM TeamComponent WHERE `TcTournament`=$ToId and `TcFinEvent`=1 and `TcEvent` not in (
+            SELECT `EvCode` FROM `Events` WHERE `EvTournament`=$ToId AND `EvTeamEvent`=1)";
+        safe_w_sql($Sql);
+        $Sql = "DELETE FROM TeamEligibleComponent WHERE `TecTournament`=$ToId and `TecEvent` not in (
+            SELECT `EvCode` FROM `Events` WHERE `EvTournament`=$ToId AND `EvTeamEvent`=1)";
+        safe_w_sql($Sql);
+        //Get the list of the Events
+        $Sql = "SELECT DISTINCT EvCode, EvPartialTeam, EvMultiTeam, EvMultiTeamNo, EvMixedTeam, EvTeamCreationMode, EvRunning 
+            FROM Events 
+            INNER JOIN EventClass ON EcCode=EvCode AND EcTeamEvent!='0' AND EcTournament=EvTournament 
+            WHERE EvTournament=" . StrSafe_DB($ToId) . " AND EvTeamEvent=1 ";
+        if(count($EvInfo)) {
+            $TmpSql = array();
+            foreach ($EvInfo as $ev) {
+                if(is_array($ev)) {
+                    $TmpSql[] = "(EcDivision='$ev[0]' AND EcClass='$ev[1]')";
+                } else {
+                    $TmpSql[] = "EvCode='$ev'";
+                }
+            }
+            $Sql .= "AND (" .implode(" OR ", $TmpSql). ")";
+        }
+        $qEv = safe_r_sql($Sql);
+        while ($rEv = safe_fetch($qEv)) {
+            if (!in_array($rEv->EvCode, $ev2Recalculate)) {
+                $ev2Recalculate[] = $rEv->EvCode;
+            }
+            //Load Team Definitions entries composition and no. of entries
+            $tDefinition = array();
+            $tAthletesNo = array();
+            $Sql = "SELECT EcCode, EcTeamEvent, EcNumber, EcDivision, EcClass, EcSubClass, EcExtraAddons 
+                FROM EventClass 
+                WHERE EcTournament = $ToId AND EcTeamEvent!=0 and EcCode = '$rEv->EvCode' 
+                ORDER BY EcCode, EcTeamEvent, EcDivision, EcClass, EcSubClass, EcExtraAddons";
+            $qDef = safe_r_sql($Sql);
+
+            while ($rDef = safe_fetch($qDef)) {
+                if (!array_key_exists($rDef->EcTeamEvent, $tDefinition)) {
+                    $tDefinition[$rDef->EcTeamEvent] = array();
+                }
+                $tDefinition[$rDef->EcTeamEvent][] = array($rDef->EcDivision, $rDef->EcClass, $rDef->EcSubClass, $rDef->EcExtraAddons);
+                if (!array_key_exists($rDef->EcTeamEvent, $tAthletesNo)) {
+                    $tAthletesNo[$rDef->EcTeamEvent] = $rDef->EcNumber;
+                }
+            }
+
+            //Query to get the Eligibles
+            $subSql = array();
+            foreach ($tDefinition as $key => $value) {
+                $ifc = ifSqlForCountry($rEv->EvTeamCreationMode);
+                $baseQuery = "(SELECT $ifc AS Country, $key as CheQuery, EnId, EnSubTeam
+						FROM Entries 
+                        LEFT JOIN ExtraData on EdId=EnId and EdType='P' "
+                    . "WHERE EnAthlete=1 AND $ifc<>0 "
+                    . " AND " . ($rEv->EvMixedTeam ? "EnTeamMixEvent" : "EnTeamFEvent") . "=1 "
+                    . " AND EnStatus <= 1 AND EnTournament = $ToId AND ";
+                $tmpQuery = array();
+                foreach ($value as $vDef) {
+                    $tmpQuery[] = "(".
+                        "EnDivision='".$vDef[0]."' ".
+                        "AND EnClass='".$vDef[1]."' ".
+                        (empty($vDef[2]) ? "" : "AND EnSubClass='".$vDef[2]."' ").
+                        (empty($vDef[3]) ? "" : "AND (EdExtra & ".$vDef[3].") != 0").
+                        ")";
+                }
+                $subSql[] = $baseQuery . '(' . implode(' OR ', $tmpQuery) . '))';
+
+            }
+            safe_w_sql("DELETE FROM TeamEligibleComponent WHERE TecEvent='$rEv->EvCode' AND TecTournament=$ToId");
+            $Sql = "INSERT INTO TeamEligibleComponent
+                SELECT '$rEv->EvCode', EnId, $ToId, CheQuery, Country, EnSubTeam FROM (" . implode(' UNION ALL ', $subSql) . ") TeamEntries 
+                group by EnId
+                ORDER BY Country, EnSubTeam, CheQuery, EnId ASC ";
+            $q = safe_w_sql($Sql);
+
+            //Handle Eligible for partial team
+            if ($rEv->EvPartialTeam == 0) {
+                //If not TeamPartial Allowed, then keep only the team that has ALL the component for every team rule and all team rules
+                $Sql = "DELETE FROM `TeamEligibleComponent`
+                    WHERE `TecTournament` = $ToId AND `TecEvent`='$rEv->EvCode' AND (`TecCoId`, `TecSubTeam`) not in
+                        (SELECT `TecCoId`, `TecSubTeam`
+                        from (
+                            SELECT `TecCoId`, `TecSubTeam`, `EcNumber`, COUNT(`TecId`) as rQ, CONCAT_WS('|',`TecECTeamEvent`, `EcNumber`, COUNT(`TecId`)) as `subQty`
+                            FROM `EventClass` 
+                            INNER JOIN `TeamEligibleComponent` ON `EcTournament`=`TecTournament` AND `EcCode`=`TecEvent` AND `EcTeamEvent`=`TecECTeamEvent`
+                            INNER JOIN `Entries` ON `TecId`=`EnId` and `EcDivision`=`EnDivision` and `EcClass`=`EnClass` and `EcTournament`=`EnTournament`
+                            WHERE `TecTournament`=$ToId and `TecEvent`='$rEv->EvCode'
+                            GROUP BY `TecTournament`, `TecEvent`, `TecCoId`, `TecSubTeam`, `TecECTeamEvent`, `EcNumber`
+                            HAVING `rQ`>=`EcNumber`
+                        ) as SubQry
+                        GROUP BY TecCoId, TecSubTeam";
+                if(count($tDefinition)>1) {
+                    $Sql .= " HAVING Count(subQty)=".count($tDefinition);
+                }
+                $Sql .= ")";
+                safe_w_SQL($Sql);
+            } else {
+                //If TeamPartial Allowed, then keep only the team that has at least 2 people (or in the same rule if more tha 1 person allowed, or having 2 different rules)
+                $Sql = "DELETE FROM TeamEligibleComponent
+                    WHERE TecTournament = $ToId AND TecEvent='$rEv->EvCode' AND (TecCoId, TecSubTeam) not in
+                        (SELECT  TecCoId, TecSubTeam FROM 
+                            (SELECT TecCoId, TecSubTeam
+                            FROM `TeamEligibleComponent`
+                            WHERE TecTournament=$ToId and TecEvent='$rEv->EvCode'
+                            GROUP BY TecTournament, TecEvent, TecCoId, TecSubTeam
+                            HAVING count(Distinct TecECTeamEvent)!=1 OR COUNT(distinct concat(TecECTeamEvent,'.',TecId))!=1) as sqy)";
+                safe_w_SQL($Sql);
+            }
+
+            //Handle Teams, checking multiple team autocreation
+            if($rEv->EvMultiTeam == 0) {
+                //Delete Teams not existing any more
+                $Sql = "DELETE FROM `Teams`
+                    USING `Teams`
+                    LEFT JOIN `TeamEligibleComponent` on `TeTournament`=`TecTournament` AND `TeEvent`=`TecEvent` AND `TeFinEvent`=1 AND `TeCoId`=`TecCoId` AND `TeSubTeam`=`TecSubTeam`
+                    WHERE TeTournament=$ToId and TeEvent='$rEv->EvCode' and `TecTournament` IS NULL";
+                safe_w_SQL($Sql);
+                //Add Misisng Teams
+                $Sql = " INSERT INTO `Teams` (`TeCoId`, `TeSubTeam`, `TeEvent`, `TeTournament`, `TeFinEvent`) 
+                    SELECT DISTINCT `TecCoId`, `TecSubTeam`, `TecEvent`, `TecTournament`, 1
+                    FROM `TeamEligibleComponent` 
+                    LEFT JOIN `Teams` on `TeTournament`=`TecTournament` AND `TeEvent`=`TecEvent` AND `TeFinEvent` =1 AND `TeCoId`=`TecCoId` AND `TeSubTeam`=`TecSubTeam` 
+                    WHERE TecTournament=$ToId and TecEvent='$rEv->EvCode' and `TeTournament` IS NULL";
+                safe_w_SQL($Sql);
+            } else {
+                //In case of multi team automatic creation need to create the list of valid teams
+                $validTeams = array();
+                $Sql = "SELECT  TecCoId, EnSubTeam, GROUP_CONCAT(subQty) as tDef 
+                    from ( 
+                        SELECT TecCoId, EnSubTeam, CONCAT_WS('|',TecECTeamEvent, EcNumber, COUNT(TecId)) as subQty 
+                        FROM EventClass 
+                        INNER JOIN `TeamEligibleComponent` ON EcTournament = TecTournament AND EcCode = TecEvent AND EcTeamEvent = TecECTeamEvent
+                        INNER JOIN `Entries` ON `TecId`=`EnId` and `EcDivision`=`EnDivision` and `EcClass`=`EnClass` and `EcTournament`=`EnTournament`
+                        WHERE TecTournament=$ToId and TecEvent='$rEv->EvCode' 
+                        GROUP BY  TecCoId, TecSubTeam, TecECTeamEvent, EcNumber 
+                    ) as SubQry 
+                    GROUP BY TecCoId, EnSubTeam";
+                $qMulti = safe_r_SQL($Sql);
+                while($rMulti = safe_fetch($qMulti)) {
+                    $curTeam=($rMulti->EnSubTeam>0 ? $rMulti->EnSubTeam : 1);
+                    $athNeeded=array();
+                    $athAvailable=array();
+                    foreach(explode(',',$rMulti->tDef) as $signleDef) {
+                        list(, $athNeeded[],$athAvailable[]) = explode('|',$signleDef);
+                    }
+                    while(array_sum($athAvailable)>1 AND ($rEv->EvMultiTeamNo==0 OR $curTeam<=$rEv->EvMultiTeamNo)) {
+                        $isComplete = true;
+                        $athNo = 0;
+                        foreach ($athAvailable as $k=>$v) {
+                            $isComplete &= ($athNeeded[$k]<=$v);
+                            $athNo += ($athNeeded[$k]<=$v ? $athNeeded[$k] : $v);
+                            $athAvailable[$k] = max(0, $v-$athNeeded[$k]);
+                        }
+                        if((!$rEv->EvPartialTeam AND $isComplete) or ($rEv->EvPartialTeam and $athNo>1)) {
+                            $validTeams[] = "($rMulti->TecCoId, $curTeam, '$rEv->EvCode', $ToId, 1)";
+                        }
+                        $curTeam++;
+                    }
+                }
+                //Delete Teams not existing any more
+
+                $Sql = "DELETE FROM `Teams`
+                    WHERE TeTournament=$ToId and TeEvent='$rEv->EvCode' " .
+                    (count($validTeams) ? " and (`TeCoId`, `TeSubTeam`, `TeEvent`, `TeTournament`, `TeFinEvent`) NOT IN (" . implode(",", $validTeams) . ")" : "");
+                safe_w_SQL($Sql);
+
+                if(count($validTeams)>0) {
+                    //Add Missisng Teams
+                    $Sql = " INSERT IGNORE INTO `Teams` (`TeCoId`, `TeSubTeam`, `TeEvent`, `TeTournament`, `TeFinEvent`) 
+                   VALUES " . implode(",", $validTeams);
+                    safe_w_SQL($Sql);
+                }
+            }
+        }
+    }
+    return $ev2Recalculate;
 }

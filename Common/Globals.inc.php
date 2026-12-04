@@ -14,8 +14,8 @@
 // $newversion moved to file ROOT/config.php
 global $CFG;
 
-define ("ProgramName","Ianseo");	// Nome del programma
-define ("ProgramVersion","2026-03-01"); // "By failing to prepare, you are preparing to fail. (Benjamin Franklin)"
+define ("ProgramName","Ianseo");	    // Nome del programma
+define ("ProgramVersion","2026-10-26"); // "If you want to be original, then be ready to be copied. (Coco Chanel)"
 
 define ("TargetNoPadding",4);		// Padding del targetno
 
@@ -1129,6 +1129,11 @@ function checkCompetitionAnomalies() {
             'Msg'=>get_text('EventIncompleteSetting', 'Errors', get_text('TeamFinEvent', 'Tournament')),
             'Lnk'=>$CFG->ROOT_DIR.'Final/Team/ListEvents.php',
         ],
+        'QT'=>[
+            'Cats'=>[],
+            'Msg'=>get_text('MultipleTargetAssigned', 'Errors'),
+            'Lnk'=>$CFG->ROOT_DIR.'Partecipants/SetTarget_default.php',
+        ],
         'Q'=>[
             'Cats'=>[],
             'Msg'=>get_text('EndsArrowsMisMatch', 'Errors', get_text('Q-Session', 'Tournament')),
@@ -1216,6 +1221,18 @@ function checkCompetitionAnomalies() {
 
     while($r=safe_fetch($q)) {
         $Ret[$r->TeamEvent]['Cats'][]='<a href="'.$CFG->ROOT_DIR.'Final/Individual/SetEventRules.php?EvCode='.$r->EvCode.'">'.$r->EvCode.'</a>';
+    }
+
+    // check Multiple targets assignment in Qualification Round
+    $q=safe_r_sql("SELECT count(`QuId`) as Qty, `QuSession`, `QuTarget`, `QuLetter`
+        FROM `Qualifications`
+        INNER JOIN Entries on QuId=EnId
+        WHERE `EnTournament` = {$_SESSION['TourId']} and (QuSession!=0 or QuTarget!=0)
+        GROUP BY `QuSession`, `QuTarget`, `QuLetter`
+        HAVING Qty>1
+        order by `QuSession`, `QuTarget`, `QuLetter`");
+    while($r=safe_fetch($q)) {
+        $Ret['QT']['Cats'][]=get_text('PopupStatusSession', 'Api',$r->QuSession) . ': ' . get_text('IskTargetTitle', 'Api',$r->QuTarget.$r->QuLetter);
     }
 
     // check events End/Arrows anomalies in Qualification
@@ -1340,22 +1357,51 @@ function UpdateToInnoDb($Apply=true) {
     return false;
 }
 
-function createAvailableTargetSQL($Session=0, $TourId=0) {
-    if(!$TourId) {
-        $TourId=$_SESSION['TourId'];
+function createAvailableTargetSQL($Session = 0, $TourId = 0) {
+    if (!$TourId) {
+        $TourId = $_SESSION['TourId'];
     }
-    /*
-SELECT A.Session as AtSession,  A.Target AS AtTarget, B.Letter as AtLetter
-FROM
-    (SELECT 1 as Session, 1 as Target UNION ALL SELECT 1,2) AS A
-CROSS JOIN
-	(SELECT 'A' as Letter UNION ALL SELECT 'B') AS B
-ORDER BY AtSession, AtTarget, AtLetter;
-     */
+    $TourId = (int)$TourId;
+
+    if(checkDMBSVersion()) {
+        $SessionFilter = $Session ? "AND `SesOrder` = " . (int)$Session : "";
+        return "
+            WITH 
+            `Digits` AS (
+                SELECT 0 AS `d` UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 
+                UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
+            ),
+            `TargetSeq` AS (
+                SELECT 1 + `d1`.`d` + (`d2`.`d` * 10) + (`d3`.`d` * 100) + (`d4`.`d` * 1000) AS `n`
+                FROM `Digits` `d1`
+                CROSS JOIN `Digits` `d2`
+                CROSS JOIN `Digits` `d3`
+                CROSS JOIN `Digits` `d4`
+            ),
+            `LetterSeq` AS (
+                SELECT 1 AS `n` UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 
+                UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9 UNION ALL SELECT 10 
+                UNION ALL SELECT 11 UNION ALL SELECT 12 UNION ALL SELECT 13 UNION ALL SELECT 14 UNION ALL SELECT 15 
+                UNION ALL SELECT 16 UNION ALL SELECT 17 UNION ALL SELECT 18 UNION ALL SELECT 19 UNION ALL SELECT 20 
+                UNION ALL SELECT 21 UNION ALL SELECT 22 UNION ALL SELECT 23 UNION ALL SELECT 24 UNION ALL SELECT 25 UNION ALL SELECT 26
+            )
+            SELECT 
+                `s`.`SesOrder` AS `FullTgtSession`,
+                `t`.`n` AS `FullTgtTarget`,
+                CHAR(64 + `l`.`n`) AS `FullTgtLetter`
+            FROM `Session` `s`
+            JOIN `TargetSeq` `t` 
+                ON `t`.`n` BETWEEN `s`.`SesFirstTarget` AND (`s`.`SesFirstTarget` + `s`.`SesTar4Session` - 1)
+            JOIN `LetterSeq` `l` 
+                ON `l`.`n` <= `s`.`SesAth4Target`
+            WHERE `s`.`SesTournament` = {$TourId} {$SessionFilter}
+            ORDER BY `FullTgtSession`, `FullTgtTarget`, `FullTgtLetter`
+        ";
+    }
+
     $aSub = array();
-    $bSub = array();
-    $Sql = "SELECT `SesOrder`, `SesTar4Session`, `SesAth4Target`, `SesFirstTarget` 
-        FROM `Session` 
+    $Sql = "SELECT `SesOrder`, `SesTar4Session`, `SesAth4Target`, `SesFirstTarget`
+        FROM `Session`
         WHERE `SesTournament`=$TourId AND `SesType`='Q'" . ($Session ? " AND `SesOrder`=$Session" : "");
     $q=safe_r_SQL($Sql);
     while($r=safe_fetch($q)) {
@@ -1366,8 +1412,26 @@ ORDER BY AtSession, AtTarget, AtLetter;
             }
         }
     }
-    return  "SELECT `A`.`Session` as `FullTgtSession`,  `A`.`Target` AS `FullTgtTarget`, `A`.`Letter` as `FullTgtLetter` 
-        FROM  (".implode(' UNION ALL ', $aSub).') AS `A` 
+    return  "SELECT `A`.`Session` as `FullTgtSession`,  `A`.`Target` AS `FullTgtTarget`, `A`.`Letter` as `FullTgtLetter`
+        FROM  (".implode(' UNION ALL ', $aSub).') AS `A`
         ORDER BY `FullTgtSession`, `FullTgtTarget`, `FullTgtLetter`';
+}
 
+function checkDMBSVersion() {
+    $versionResult = safe_r_SQL("SELECT VERSION()");
+    if ($row = safe_fetch($versionResult)) {
+        $versionString = $row->{'VERSION()'} ?? $row[0] ?? '';
+
+        // Extract major version numbers (e.g., "8.0.25" or "10.4.17-MariaDB")
+        preg_match('/^([0-9]+)\.([0-9]+)/', $versionString, $matches);
+        $major = isset($matches[1]) ? (int)$matches[1] : 5;
+        $minor = isset($matches[2]) ? (int)$matches[2] : 0;
+
+        // Recursive CTEs are natively supported in MySQL 8.0+ and MariaDB 10.2.2+
+        $isMariaDB = stripos($versionString, 'mariadb') !== false;
+        return  ($isMariaDB && ($major > 10 || ($major == 10 && $minor >= 2))) ||
+            (!$isMariaDB && $major >= 8);
+    } else {
+        return false; // Safe fallback
+    }
 }

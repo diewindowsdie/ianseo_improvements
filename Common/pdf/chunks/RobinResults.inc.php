@@ -25,9 +25,6 @@ if(defined('CompleteBook') and CompleteBook??'') {
     $pdf->setOrisCode($PdfData->Code, $PdfData->Description);
 
     $pdf->AddPage();
-    if(!$PdfData->HasPrintedBookmark) {
-        $pdf->Bookmark($PdfData->IndexName, 0);
-    }
     $pdf->SetXY(OrisPDF::leftMargin,$pdf->lastY);
     $pdf->SetTopMargin($pdf->lastY);
 }

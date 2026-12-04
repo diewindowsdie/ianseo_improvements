@@ -111,7 +111,9 @@ echo '<table class="Tabella w-100" id="mainSchedulerTable">
         </ul>
     </div>
     <div class="mb-3 ml-1"><i id="cmd_printC58" class="fa-solid fa-caret-down mr-1" onclick="togglePrintScheduleDetails(\'printC58\')"></i><a onclick="printC58()" class="bold">'.get_text('DailySchedule', 'Tournament').' - C58</a><input type="button" class="ml-5" value="'.get_text('Print', 'Tournament').'" onclick="printC58()">
-        <ul id="opt_printC58"><li><input type="checkbox" id="TeamComponents" checked="checked">'.get_text('SchIncFinalists','Tournament').'</li>';
+        <ul id="opt_printC58">
+        <li><input type="checkbox" id="TeamComponents" checked="checked">'.get_text('SchIncFinalists','Tournament').'</li>
+        <li><input type="checkbox" id="TargetAssignment">'.get_text('SchIncTargets','Tournament').'</li>';
 $locationList = array();
 foreach(GetSessions('F') as $ses) {
     echo '<li><input type="checkbox" sesValue="'.$ses->SesOrder.'" class="mr-2">'.dateRenderer($ses->SesDtStart, 'j M H:i') . ' - '. $ses->SesName.'</li>';

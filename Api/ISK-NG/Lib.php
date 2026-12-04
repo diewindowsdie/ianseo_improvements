@@ -972,11 +972,18 @@ function CalculateRanks($Types, $CompId, $Dist) {
 			where IndId in ($EnIds) and IndTournament={$CompId}";
 		$q=safe_r_sql($SQL);
 		while($r=safe_fetch($q)) {
-			Obj_RankFactory::create('Abs', array('tournament' => $CompId, 'events' => $r->IndEvent, 'dist' => $Dist))->calculate();
-			if($Dist) {
-				Obj_RankFactory::create('Abs', array('tournament' => $CompId, 'events' => $r->IndEvent, 'dist' => 0))->calculate();
-			}
-			ResetShootoff($r->IndEvent, 0, 0, $CompId);
+            if($Dist) {
+                Obj_RankFactory::create('Abs', array('tournament' => $CompId, 'events' => $r->IndEvent, 'dist' => $Dist))->calculate();
+            }
+			$absCalcObj = Obj_RankFactory::create('Abs',  array('tournament' => $CompId, 'events' => $r->IndEvent, 'dist' => 0));
+            if ($absCalcObj->calculate()) {
+                foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                    ResetShootoff($e,0,0, $CompId);
+                    for ($j = 1; $j <= 2; ++$j) {
+                        ResetElimRows($e, $j, $CompId);
+                    }
+                }
+            }
 			if($redoMakeIndividuals and array_key_exists($r->IndEvent,$maxByCountry)) {
 				$miEvList =  array($maxByCountry[$r->IndEvent]['Ev']);
 				MakeIndividuals($miEvList,$CompId);
@@ -988,23 +995,29 @@ function CalculateRanks($Types, $CompId, $Dist) {
 
 	// Abs Team recalc
 	if($EnIds=implode(",", $Types['RnkTeamFin'])) {
-		$SQL = "SELECT DISTINCT EvCode, EnDivision, EnClass
-			FROM Events
-			INNER JOIN EventClass ON EvCode=EcCode AND EcTeamEvent>0 AND EvTournament=EcTournament
-			inner join Entries on EnId in ($EnIds) and EnTournament=EvTournament and EnDivision=EcDivision and EnClass=EcClass and if(EcSubClass='', true, EnSubClass=EcSubClass) and EnTeamFEvent+EnTeamMixEvent>0
-			WHERE EvTournament={$CompId} and EvTeamEvent=1
-			";
-		$q=safe_r_sql($SQL);
-		if(safe_num_rows($q)) {
-			while ($r = safe_fetch($q)) {
-				MakeTeamsAbs(NULL, $r->EnDivision, $r->EnClass, $CompId);
-			}
-		} else {
-			$q=safe_r_sql("SELECT DISTINCT TcEvent from TeamComponent where TcTournament={$CompId} and TcId in ($EnIds)");
-			if(safe_num_rows($q)) {
-				MakeTeamsAbs(NULL, NULL, NULL, $CompId);
-			}
-		}
+        $events4abs = array();
+        $calcTeamsEvents = array();
+        $q = safe_r_sql( "SELECT TecEvent, group_concat(TecCoId separator ',') as CoIds FROM TeamEligibleComponent WHERE TecTournament={$CompId} AND TecId in ($EnIds)  GROUP BY TecEvent");
+        while ($r = safe_fetch($q)) {
+            $events4abs[] = $r->TecEvent;
+        }
+
+        if (count($events4abs)!=0) {
+            $absCalcObj = Obj_RankFactory::create('AbsTeam', array('tournament' => $CompId, 'events' => $events4abs));
+            if ($absCalcObj->calculate()) {
+                foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                    if(!ResetShootoff($e,1,0, $CompId)) {
+                        $Errore=1;
+                    }
+                }
+                foreach ($absCalcObj->getEventsChanged() as $eventAbs) {
+                    runJack("QRRankUpdate", $CompId, array("Event" => $eventAbs, "Team" => 1, "TourId" => $CompId));
+                }
+                foreach ($absCalcObj->getEventsTeamMemberChanged() as $eventAbs) {
+                    runJack("QRTeamComponentUpdate", $CompId, array("Event" => $eventAbs, "TourId" => $CompId));
+                }
+            }
+        }
 	}
 }
 

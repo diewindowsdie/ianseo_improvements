@@ -24,12 +24,22 @@ if (!CheckTourSession() or !hasFullACL(AclQualification, '', AclReadWrite) or Is
 }
 
 $Errore=0;
+$MakeTeams=1;
 $Cosa = "";
 $Atleta = "";
 $Societa = "";
 $Category = "";
 
 $OldValue=null;
+
+$Select	= "SELECT ToType, ToGoldsChars,ToXNineChars,(ToMaxDistScore/ToGolds) AS MaxArrows, ToElabTeam!=127 as MakeTeams FROM Tournament WHERE ToId=" . intval($_SESSION['TourId']);
+$Rs=safe_r_sql($Select);
+if (safe_num_rows($Rs)!=1) {
+    $Errore = 1;
+} else {
+    $MyRow = safe_fetch($Rs);
+    $MakeTeams = $MyRow->MakeTeams;
+}
 
 $Evento = '*#*#';
 $Div="";
@@ -158,35 +168,82 @@ foreach ($_REQUEST as $Key => $Value) {
             . "QuTimestamp=" . StrSafe_DB(date('Y-m-d H:i:s')) . " "
             . "WHERE QuId=" . StrSafe_DB($Atleta);
         $RsUp = safe_w_sql($Update);
-        if (safe_w_affected_rows() == 1 AND $OldValue != $Value) {
-            // distruggo e ricreo le eliminatorie
-            // scopro in che evento elim si trova la divcl del tipo
-            $q = "SELECT EvCode
-                FROM Individuals 
-                INNER JOIN Events on EvCode=IndEvent and EvTournament=IndTournament and EvTeamEvent=0 AND (EvElim1+EvElim2)>0
-                WHERE IndId={$Atleta}";
+
+        if (!isset($_REQUEST["NoRecalc"])) {
+            $Select = "SELECT CONCAT(EnDivision,EnClass) AS MyEvent, EnCountry as MyTeam, EnDivision, EnClass
+                FROM Entries
+                WHERE EnId={$Atleta} AND EnTournament={$_SESSION['TourId']}";
+            $Rs = safe_r_sql($Select);
+            $rr = safe_fetch($Rs);
+            $Evento = $rr->MyEvent;
+            $Category = $rr->MyEvent;
+            $Societa = $rr->MyTeam;
+            $Div = $rr->EnDivision;
+            $Cl = $rr->EnClass;
+
+            if ($Dist) {
+                if (CalcQualRank($Dist, $Evento)) {
+                    $Errore = 1;
+                }
+            }
+            if (CalcQualRank(0, $Evento)) {
+                $Errore = 1;
+            }
+
+            if ($MakeTeams and $Errore == 0) {
+                // se non ho errori calcolo la rank globale per l'evento
+                if (MakeTeams($Societa, $Evento)) {
+                    $Errore = 1;
+                }
+            }
+
+            // eventi di cui calcolare le rank assolute
+            $events4abs = array();
+            $q = "SELECT distinct IndEvent from Individuals where IndId={$Atleta} and IndTournament={$_SESSION['TourId']}";
             $r = safe_r_sql($q);
-            //print $q;exit;
-            if ($r && safe_num_rows($r) > 0) {
-                while ($row = safe_fetch($r)) {
-                    $ev = $row->EvCode;
-                    for ($j = 1; $j <= 2; ++$j) {
-                        ResetElimRows($ev, $j);
+            while ($tmp = safe_fetch($r)) {
+                $events4abs[] = $tmp->IndEvent;
+                runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $tmp->IndEvent, "Team" => 0, "TourId" => $_SESSION['TourId']));
+            }
+
+            if (count($events4abs) != 0) {
+                if (!Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => $Dist))->calculate()) {
+                    $Errore = 1;
+                }
+                $absCalcObj = Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => 0));
+                if ($absCalcObj->calculate()) {
+                    foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                        if (!ResetShootoff($e, 0, 0)) {
+                            $Errore = 1;
+                        }
+                        for ($j = 1; $j <= 2; ++$j) {
+                            ResetElimRows($e, $j);
+                        }
                     }
                 }
             }
 
-            // azzero gli shootoff
-            $q = " SELECT DISTINCT EvCode,EvTeamEvent
-                FROM Events
-                INNER JOIN EventClass ON EvCode=EcCode AND if(EvTeamEvent=0, EcTeamEvent=0, EcTeamEvent>0) AND EcTournament={$_SESSION['TourId']}
-                INNER JOIN Entries ON EcDivision=EnDivision AND EcClass=EnClass and if(EcSubClass='', true, EcSubClass=EnSubClass) AND EnId={$Atleta}
-                WHERE (EvTeamEvent='0' AND EnIndFEvent='1') OR (EvTeamEvent='1' AND EnTeamFEvent+EnTeamMixEvent>0) AND EvTournament={$_SESSION['TourId']}";
-            //print $q;
-            $Rs = safe_r_sql($q);
-            if ($Rs && safe_num_rows($Rs) > 0) {
-                while ($row = safe_fetch($Rs)) {
-                    ResetShootoff($row->EvCode, $row->EvTeamEvent, 0);
+            // Events to recalc ABS ranks TEAM
+            $events4abs = array();
+            $q = safe_r_sql("SELECT distinct TecEvent FROM TeamEligibleComponent WHERE TecTournament={$_SESSION['TourId']} AND TecId={$Atleta}");
+            while ($r = safe_fetch($q)) {
+                $events4abs[] = $r->TecEvent;
+            }
+
+            if (count($events4abs) != 0) {
+                $absCalcObj = Obj_RankFactory::create('AbsTeam', array('events' => $events4abs));
+                if ($absCalcObj->calculate()) {
+                    foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                        if (!ResetShootoff($e, 1, 0)) {
+                            $Errore = 1;
+                        }
+                    }
+                    foreach ($absCalcObj->getEventsChanged() as $eventAbs) {
+                        runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "Team" => 1, "TourId" => $_SESSION['TourId']));
+                    }
+                    foreach ($absCalcObj->getEventsTeamMemberChanged() as $eventAbs) {
+                        runJack("QRTeamComponentUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "TourId" => $_SESSION['TourId']));
+                    }
                 }
             }
         }
@@ -197,65 +254,8 @@ foreach ($_REQUEST as $Key => $Value) {
         FROM Qualifications WHERE QuId={$Atleta}";
     $Rs=safe_r_sql($Select);
     $MyRow=safe_fetch($Rs);
-    if ($Value!=$MyRow->{$Cosa}) {
-        jsonout($JSON);
-    }
 
-    if ($OldValue!=$Value AND !isset($_REQUEST["NoRecalc"])) {
-        $Select = "SELECT CONCAT(EnDivision,EnClass) AS MyEvent, EnCountry as MyTeam, EnDivision, EnClass
-                FROM Entries
-                WHERE EnId={$Atleta} AND EnTournament={$_SESSION['TourId']}";
-
-        $Rs = safe_r_sql($Select);
-        $rr = safe_fetch($Rs);
-        $Evento = $rr->MyEvent;
-        $Category = $rr->MyEvent;
-        $Societa = $rr->MyTeam;
-        $Div = $rr->EnDivision;
-        $Cl = $rr->EnClass;
-
-        if ($Dist) {
-            if (CalcQualRank($Dist, $Evento)) {
-                jsonout($JSON);
-            }
-        }
-        if (CalcQualRank(0, $Evento)) {
-            jsonout($JSON);
-        }
-
-        // eventi di cui calcolare le rank assolute
-        $events4abs = array();
-        $q = "SELECT distinct IndEvent from Individuals where IndId={$Atleta} and IndTournament={$_SESSION['TourId']}";
-        $r = safe_r_sql($q);
-        while ($tmp = safe_fetch($r)) {
-            $events4abs[] = $tmp->IndEvent;
-        }
-
-        // rank abs di distanza
-        if (count($events4abs) > 0) {
-            if ($Dist and !Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => $Dist))->calculate()) {
-                jsonout($JSON);
-            }
-
-            if (!Obj_RankFactory::create('Abs', array('events' => $events4abs, 'dist' => 0))->calculate()) {
-                jsonout($JSON);
-            } else {
-                foreach ($events4abs as $eventAbs) {
-                    runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "Team" => 0, "TourId" => $_SESSION['TourId']));
-                }
-            }
-        }
-
-        if (MakeTeams($Societa, $Evento)) {
-            jsonout($JSON);
-        }
-
-        if (MakeTeamsAbs($Societa, $Div, $Cl)) {
-            jsonout($JSON);
-        }
-    }
-
-    $JSON['error']=0;
+    $JSON['error']=$Errore;
     $JSON['which']=$Key;
     if($MyRow) {
 		$JSON['id'] = $MyRow->QuId;

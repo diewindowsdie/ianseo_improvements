@@ -38,10 +38,8 @@
 			$EnDob='0000-00-00';
 
 		// country
-			foreach (array('','2','3') as $v)
-			{
+			foreach (array('','2','3') as $v) {
 				if (trim($_REQUEST['d_c_CoCode' . $v.'_'])) {
-
 					// Code is ALL CAPS
 					// Name is Title!
 					$CoCode=mb_convert_case(trim($_REQUEST['d_c_CoCode' . $v.'_']), MB_CASE_UPPER, "UTF-8");
@@ -49,10 +47,7 @@
 					$CoName=$_REQUEST['d_c_CoName' . $v.'_'];
 
 					// if code already exists, updates the name
-					$Select
-						= "SELECT CoId,CoName "
-						. "FROM Countries "
-						. "WHERE CoCode='$CoCode' AND CoTournament=" . StrSafe_DB($_SESSION['TourId']) . " ";
+					$Select = "SELECT CoId,CoName FROM Countries WHERE CoCode=" . StrSafe_DB($CoCode) ." AND CoTournament=" . StrSafe_DB($_SESSION['TourId']) . " ";
 					$Rs=safe_r_sql($Select);
 
                     $isNewCountry = false;
@@ -60,11 +55,7 @@
 						$CoId=$myrow->CoId;
 					} else {
 						// Inserts the new nation/club
-						$Insert = "INSERT INTO Countries (CoTournament,CoCode) "
-							. "VALUES("
-							. StrSafe_DB($_SESSION['TourId']) . ","
-							. StrSafe_DB($CoCode) . " "
-							. ")";
+						$Insert = "INSERT INTO Countries (CoTournament,CoCode)  VALUES(" . StrSafe_DB($_SESSION['TourId']) . "," . StrSafe_DB($CoCode) . ")";
 						$RsIns=safe_w_sql($Insert);
                         $isNewCountry = true;
 
@@ -86,8 +77,7 @@
 			$EnDob='0000-00-00';
             $Now=date('Y-m-d H:i:s');
 			$ctrlCode=ConvertDateLoc($_REQUEST['d_e_EnCtrlCode_']);
-			if ($ctrlCode!==false)
-			{
+			if ($ctrlCode!==false) {
 				$EnDob=$ctrlCode;
 			}
 
@@ -118,8 +108,7 @@
 			$indFEventOld=$teamFEventOld=$countryOld=$divOld=$clOld=$subClOld=$zeroOld=null;
 			$indFEvent=$teamFEvent=$country=$div=$cl=$subCl=$zero=null;
 
-			if ($id!=0)
-			{
+			if ($id!=0) {
 			// se la vecchia classe o divisione è diversa ricalcolo spareggi e squadre per la vecchia e la nuova
                 $whereClause = " WHERE EnId=" . StrSafe_DB($id) . " AND (EnClass<>" . StrSafe_DB($_REQUEST['d_e_EnClass_']) . " OR EnDivision<>" . StrSafe_DB($_REQUEST['d_e_EnDivision_']) . " OR EnStatus<>" . StrSafe_DB($_REQUEST['d_e_EnStatus_']) . " ";
                 if (isSubclassesUsed()) {
@@ -129,13 +118,11 @@
                 $query = "SELECT EnClass FROM Entries" . $whereClause;
 				//print $query;exit;
 				$rs=safe_r_sql($query);
-				if ($rs && safe_num_rows($rs)==1)
-				{
+				if ($rs && safe_num_rows($rs)==1) {
 					$recalc=true;
 				// prendo le vecchie impostazioni
 					$x=Params4Recalc($id);
-					if ($x!==false)
-					{
+					if ($x!==false) {
 						list($indFEventOld,$teamFEventOld,$countryOld,$divOld,$clOld,$subClOld,$zeroOld)=$x;
 					}
 				}
@@ -143,8 +130,7 @@
 				$query= "SELECT EnCode FROM Entries WHERE EnId=" . StrSafe_DB($id) . " AND EnCode<>" . StrSafe_DB($_REQUEST['d_e_EnCode_']);
 				//print $query;exit;
 				$rs=safe_r_sql($query);
-				if ($rs && safe_num_rows($rs)==1)
-				{
+				if ($rs && safe_num_rows($rs)==1) {
 					$query
 						= "DELETE FROM "
 							. "Photos "
@@ -153,10 +139,7 @@
 					$rs=safe_w_sql($query);
 					// IMPORTANT! NO NEED to delete the icture associated with the old EnCode anyway!...
 				}
-
-			}
-			else
-			{
+			} else {
 				$recalc=true;
 			}
 
@@ -196,20 +179,18 @@
 
 			$SelectEnId="select EnId from Entries where EnTournament=§TOCODETOID§ and EnCode='{$EnCode}' and EnIocCode='{$EnIocCode}' and EnDivision='{$EnDivision}' limit 1";
 
-			$Insert = "INSERT INTO Entries set
-					". ($id ? " EnId='{$id}', EnTimestamp=EnTimestamp, " : " EnTimestamp='{$Now}', EnMainInfoUpdate='{$Now}', ") ."
-					$Sql
-				ON DUPLICATE KEY UPDATE
-					EnTimestamp='{$Now}', EnMainInfoUpdate='{$Now}', $Sql"
-			;
+			$Insert = "INSERT INTO Entries set ". ($id ? " EnId='{$id}', EnTimestamp=EnTimestamp, " : " EnTimestamp='{$Now}', EnMainInfoUpdate='{$Now}', ") ." $Sql
+				ON DUPLICATE KEY UPDATE EnTimestamp='{$Now}', EnMainInfoUpdate='{$Now}', $Sql";
 			$Rs=safe_w_sql(str_replace(array('§TOCODETOID§', '-Country-','-Country2-','-Country3-'), array(StrSafe_DB($_SESSION['TourId']), StrSafe_DB($EnCountries['']), StrSafe_DB($EnCountries['2']), StrSafe_DB($EnCountries['3'])), $Insert));
 
 			$NewAthlete=false;
 			if ($id==0) {
 				$id=safe_w_last_id();
 				$NewAthlete=true;
+                $recalc=true;
 			} else {
 				if(safe_w_affected_rows()) {
+                    $recalc=true;
 					safe_w_sql("update Entries set EnTimestamp='{$Now}', EnMainInfoUpdate='{$Now}', EnBadgePrinted=0 where EnId=$id");
 				}
 			}
@@ -246,24 +227,18 @@
 
 			if ($Op=='Ins') {
 			// aggiungo la riga in Qualifications
-				$Insert
-					= "INSERT INTO Qualifications (QuId,QuSession) "
-					. "VALUES("
-					. StrSafe_DB($id) . ","
-					. "0"
-					. ") ";
+				$Insert = "INSERT INTO Qualifications (QuId,QuSession)  VALUES("  . StrSafe_DB($id) . ",0)";
 				$Rs=safe_w_sql($Insert);
 				//print $Insert.'<br><br>';
 			}
 
 
-			$Update = "UPDATE Qualifications SET "
-				. "QuSession=" . StrSafe_DB((!empty($_REQUEST['d_q_QuSession_']) ? $_REQUEST['d_q_QuSession_']:0)) . ", "
-				. "QuTarget=" . intval($_REQUEST['d_q_QuTargetNo_']) . ", "
-				. "QuLetter='" . strtoupper(substr($_REQUEST['d_q_QuTargetNo_'], -1)) . "',
-				QuTimestamp=QuTimestamp "
-				. "WHERE  ";
-			$Rs=safe_w_sql($Update."QuId=" . StrSafe_DB($id));
+			$Update = "UPDATE Qualifications SET
+                QuSession=" . StrSafe_DB((!empty($_REQUEST['d_q_QuSession_']) ? $_REQUEST['d_q_QuSession_']:0)) . ",
+				QuTarget=" . intval($_REQUEST['d_q_QuTargetNo_']) . ",
+				QuLetter='" . strtoupper(substr($_REQUEST['d_q_QuTargetNo_'], -1)) . "',
+				QuTimestamp=QuTimestamp WHERE QuId=" . StrSafe_DB($id);
+			$Rs=safe_w_sql($Update);
 			if(safe_w_affected_rows()) {
 				safe_w_sql("Update Entries set EnTimestamp='{$Now}', EnMainInfoUpdate='{$Now}' where EnId={$id}");
 				safe_w_sql("update Qualifications SET QuBacknoPrinted=0, QuTimestamp=QuTimestamp where QuId={$id}");
@@ -274,12 +249,6 @@
 				if ($x!==false) {
 					list($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero)=$x;
 				}
-
-			// ricalcolo il vecchio e il nuovo
-				if (!is_null($indFEvent)) {
-					RecalculateShootoffAndTeams($indFEventOld,$teamFEventOld,$countryOld,$divOld,$clOld,$subClOld,$zeroOld);
-				}
-				RecalculateShootoffAndTeams($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero);
 
 			// rank di classe x tutte le distanze
 				$q="SELECT ToNumDist FROM Tournament WHERE ToId={$_SESSION['TourId']}";
@@ -293,6 +262,7 @@
 				}
 
 				MakeIndAbs();
+                MakeTeamsAbs();
 
 			}
 			checkAgainstLUE($id);

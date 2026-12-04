@@ -69,6 +69,7 @@ $lang['MissingAccreditation']='Akreditasi online tidak ada';
 $lang['MissingData']='Data Tidak Ada';
 $lang['MissingPhpIntlModule']='Transliterasi dapat dilakukan dengan menginstal atau mengaktifkan modul php-intl';
 $lang['MissingZipExtension']='Instal/Aktifkan ekstensi ZIP di PHP agar dapat mengunduh semua kompetisi sekaligus.';
+$lang['MultipleTargetAssigned']='Target kualifikasi ditetapkan beberapa kali';
 $lang['MysqlInnoDbProcess']='Ianseo akan memperbarui database untuk performance yang lebih baik. Ini mungkin akan memerlukan beberapa waktu.';
 $lang['MysqlUpdateNeeded']='Anda menggunakan Server Mysql yang sangat lama. Mohon untuk memperbarui server anda, XAMP, WAMP atau LAMP ke versi yang lebih baru atau install ulang Ianseo dari awal.';
 $lang['NameNotEmpty']='Nama tidak dapat dikosongkan';

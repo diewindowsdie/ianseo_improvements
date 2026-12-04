@@ -27,6 +27,7 @@ $lang['NewContent']='Tidak ada data yang tersedia';
 $lang['NoDataDisplay']='Tidak ada data untuk ditampilkan';
 $lang['NotYetDefined']='-belum didefinisikan-';
 $lang['OfficialBiography']='Biografi Resmi';
+$lang['OfficialBiographyShort']='Bio';
 $lang['OlympicFont']='Nama Huruf Olimpiade';
 $lang['OlympicFont-use']='Menggunakan Huruf Olimpiade';
 $lang['OneDayAfter']='1+ hari';

@@ -51,7 +51,7 @@ $CtrlCode = substr(md5(date("r")),0,8);
 <th class="SubTitle"><?php print get_text('SelTour') . ': ' . $_SESSION['TourName'] . ' (' . $_SESSION['TourWhere'] . ' ' . get_text('From','Tournament') . ' ' . $_SESSION['TourWhenFrom'] . ' ' . get_text('To','Tournament') . ' ' . $_SESSION['TourWhenTo'] . ')'; ?></th>
 </tr>
 <tr><td>
-<?php print get_text('DeleteTourConfirm','Tournament') . " <strong>" . $CtrlCode . "</strong>"; ?>
+<?php print get_text('DeleteTourConfirm','Tournament') . ' <span class="ml-2 LetteraGrande">' . $CtrlCode . "</span>"; ?>
 <input type="hidden" name="CtrlCode" value="<?php print $CtrlCode; ?>" />
 </td></tr>
 <tr><td class="Center">

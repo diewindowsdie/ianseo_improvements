@@ -71,7 +71,7 @@
 				$JSON['error'] = ($JSON['error'] or CalcRank($i));
 			} // recalculate distances and final rank
 			$JSON['error']=($JSON['error'] or MakeTeams(NULL, NULL));
-			$JSON['error']=($JSON['error'] or MakeTeamsAbs(NULL,null,null));
+			$JSON['error']=($JSON['error'] or MakeTeamsAbs());
 
 			$JSON['Msg']=$JSON['error'] ? get_text('ErrorIndTeamsRank') : get_text('RecalcIndTeamsRank');
 		}

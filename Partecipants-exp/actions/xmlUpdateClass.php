@@ -15,50 +15,42 @@
 	$EnAthlete=1;
 
 	$tourId=StrSafe_DB($_SESSION['TourId']);
-	if (!IsBlocked(BIT_BLOCK_PARTICIPANT))
-	{
+	if (!IsBlocked(BIT_BLOCK_PARTICIPANT)) {
 		$id=(isset($_REQUEST['id']) ? $_REQUEST['id'] : null);
 		$ageClass=(isset($_REQUEST['age_class']) ? $_REQUEST['age_class'] : null);
 		$class=(isset($_REQUEST['class']) ? $_REQUEST['class'] : null);
 
-		if (is_null($id) || is_null($ageClass) || is_null($class))
-		{
+		if (is_null($id) || is_null($ageClass) || is_null($class)) {
 			print get_text('CrackError');
 			exit;
 		}
 		$rs=null;
 	// verifico che l'ageclass esista
 		if ($ageClass) {
-			$query
-				= "SELECT * FROM Classes WHERE ClTournament=" . $tourId . " AND (ClId)=(" . StrSafe_DB($ageClass) . ") ";
+			$query = "SELECT * FROM Classes WHERE ClTournament=" . $tourId . " AND (ClId)=(" . StrSafe_DB($ageClass) . ") ";
 			$rs=safe_r_sql($query);
 			//print $query;exit;
 
-			if (!$rs)
-				$error=1;
+			if (!$rs) {
+                $error = 1;
+            }
 		}
 
-		if ($error==0)
-		{
-			if ($rs)
-			{
-				if (safe_num_rows($rs)==1)
-				{
+		if ($error==0) {
+			if ($rs) {
+				if (safe_num_rows($rs)==1) {
 				// verifico che la classe sia tra quelle ammesse (se diversa da '')
 					$row=safe_fetch($rs);
-					if ( !(($class)=='' || (($class)!='' && in_array(($class),explode(',',$row->ClValidClass))) ) )
-					{
-						//print 'qui';
+					if ( !(($class)=='' || (($class)!='' && in_array(($class),explode(',',$row->ClValidClass))) ) ) {
 						$error=1;
 					}
-				}
-				else
-					$error=1;
+				} else {
+                    $error = 1;
+                }
 			}
 		}
 		//print $class;exit;
-		if ($error==0)
-		{
+		if ($error==0) {
 			$recalc=false;
 			$indFEventOld=$teamFEventOld=$countryOld=$divOld=$clOld=$subClOld=$zeroOld=null;
 			$indFEvent=$teamFEvent=$country=$div=$cl=$subCl=$zero=null;
@@ -67,14 +59,12 @@
 			$query= "SELECT EnClass FROM Entries WHERE EnId=" . StrSafe_DB($id) . " AND EnClass<>" . StrSafe_DB($class) . " ";
 			//print $query;exit;
 			$rs=safe_r_sql($query);
-			if ($rs && safe_num_rows($rs)==1)
-			{
+			if ($rs && safe_num_rows($rs)==1) {
 				$recalc=true;
 
 			// prendo le vecchie impostazioni
 				$x=Params4Recalc($id);
-				if ($x!==false)
-				{
+				if ($x!==false) {
 					list($indFEventOld,$teamFEventOld,$countryOld,$divOld,$clOld,$subCl,$zeroOld)=$x;
 				}
 			}
@@ -90,34 +80,28 @@
 				LogAccBoothQuerry($query . " where $EnSelect");
 			}
 
-			if ($recalc)
-			{
+			if ($recalc) {
 				$x=Params4Recalc($id);
-				if ($x!==false)
-				{
+				if ($x!==false) {
 					list($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero)=$x;
 				}
-
-			// ricalcolo il vecchio e il nuovo
-				RecalculateShootoffAndTeams($indFEventOld,$teamFEventOld,$countryOld,$divOld,$clOld,$subClOld,$zeroOld);
-				RecalculateShootoffAndTeams($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero);
 
 			// rank di classe x tutte le distanze
 				$q="SELECT ToNumDist FROM Tournament WHERE ToId={$_SESSION['TourId']}";
 				$r=safe_r_sql($q);
 				$tmpRow=safe_fetch($r);
-				for ($i=0; $i<$tmpRow->ToNumDist;++$i)
-				{
+				for ($i=0; $i<$tmpRow->ToNumDist;++$i) {
 					CalcQualRank($i,$divOld.$clOld);
 					CalcQualRank($i,$div.$cl);
 				}
 			// individuali abs
 				MakeIndAbs();
+                MakeTeamsAbs();
 			}
 		}
-	}
-	else
-		$error=1;
+	} else {
+        $error = 1;
+    }
 	//exit;
 /****** End Controlloer ******/
 

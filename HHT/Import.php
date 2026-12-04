@@ -121,8 +121,8 @@
 						// rank abs totale
 						CalcRank(0);
 						// squadre
-						MakeTeams(NULL, NULL);
-						MakeTeamsAbs(NULL,null,null);
+						MakeTeams();
+						MakeTeamsAbs();
 						$Msg .= get_text('CmdImport','HTT') . ": " . get_text('CmdOk');
 					}
 					if(!empty($_SESSION['OvrHost'])) OvrExport($xSession, $Dist, $LastArr);

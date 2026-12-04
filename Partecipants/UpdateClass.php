@@ -136,14 +136,9 @@ define('debug',false);
 			if ($recalc)
 			{
 				$x=Params4Recalc($_REQUEST['EnId']);
-				if ($x!==false)
-				{
+				if ($x!==false) {
 					list($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero)=$x;
 				}
-
-			// ricalcolo il vecchio e il nuovo
-				RecalculateShootoffAndTeams($indFEventOld,$teamFEventOld,$countryOld,$divOld,$clOld,$subClOld,$zeroOld);
-				RecalculateShootoffAndTeams($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero);
 
 			// rank di classe x tutte le distanze
 				$q="SELECT ToNumDist FROM Tournament WHERE ToId={$_SESSION['TourId']}";
@@ -155,9 +150,8 @@ define('debug',false);
 					CalcQualRank($i,$div.$cl);
 				}
 
-			// individuale abs
 				MakeIndAbs();
-
+                MakeTeamsAbs();
 			}
 		}
 

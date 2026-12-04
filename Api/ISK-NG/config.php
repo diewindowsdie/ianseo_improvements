@@ -98,8 +98,10 @@ function getQrConfig($DEVICE, $cachedData=false, $Lightmode=false, $Force=false)
 						if($tmpArrows=($r->TempArrows??'')) {
 							$tmpArrows=[];
 							foreach(explode('|', $r->TempArrows) as $item) {
-								list($a,$b,$c)=explode('-', $item);
-								$tmpArrows[$a][$b]=$c;
+                                if($item) {
+                                    list($a, $b, $c) = explode('-', $item);
+                                    $tmpArrows[$a][$b] = $c;
+                                }
 							}
 						}
 
@@ -585,11 +587,11 @@ function rebuildQrConfig($DEVICE, $Lightmode=false, $Force=false) {
 	                CoCode, CoName, CONCAT(QuSession, '.', QuTarget, QuLetter) as QuTargetKey, CONCAT(QuTarget, QuLetter) AS TargetNo, ToNumDist, ToCode,
 	                IF(TfGolds='',ToGolds,TfGolds) as Golds, IF(TfXnine='',ToXnine,TfXnine) as Xnine, SesName,
 	                SesTar4Session, TfName as TargetName,
-	                GROUP_CONCAT(DiEnds ORDER BY DiDistance ASC SEPARATOR ',') as Ends,
-	                GROUP_CONCAT(DiArrows ORDER BY DiDistance ASC SEPARATOR ',') as Arrows,
-	                GROUP_CONCAT(DiDistance ORDER BY DiDistance ASC SEPARATOR ',') as Distance,
-	                GROUP_CONCAT(DiScoringEnds ORDER BY DiDistance ASC SEPARATOR ',') as ScoringEnds,
-	                GROUP_CONCAT(DiScoringOffset ORDER BY DiDistance ASC SEPARATOR ',') as ScoringOffset,
+	                GROUP_CONCAT(DISTINCT DiEnds ORDER BY DiDistance ASC SEPARATOR ',') as Ends,
+	                GROUP_CONCAT(DISTINCT DiArrows ORDER BY DiDistance ASC SEPARATOR ',') as Arrows,
+	                GROUP_CONCAT(DISTINCT DiDistance ORDER BY DiDistance ASC SEPARATOR ',') as Distance,
+	                GROUP_CONCAT(DISTINCT DiScoringEnds ORDER BY DiDistance ASC SEPARATOR ',') as ScoringEnds,
+	                GROUP_CONCAT(DISTINCT DiScoringOffset ORDER BY DiDistance ASC SEPARATOR ',') as ScoringOffset,
 	                CONCAT_WS(',', TfT".implode(", TfT", $IskSequence['distance']).") as TargetFace,
 	                CONCAT_WS(',', Td".implode(", Td", $IskSequence['distance']).") as DiName,
 	                CONCAT_WS(',', ".implode(", ", $GoldsChars).") as GoldsChars,

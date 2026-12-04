@@ -1529,7 +1529,6 @@ $lang['Type_ProAMIndoor']='ProAM indendørs';
 $lang['Type_SweForestRound']='Svensk skov runde';
 $lang['Type_WA_RunArchery']='Run Archery';
 $lang['UDPEnable']='Tillad UDP Broadcast';
-$lang['UDPNotification']='UDP notifikationer';
 $lang['UDPPort']='UDP port';
 $lang['UDPSquawkIdent']='Squawk Ident';
 $lang['Unisex']='Unisex';

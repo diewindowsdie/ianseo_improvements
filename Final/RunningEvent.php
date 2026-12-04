@@ -15,10 +15,31 @@
                 safe_w_sql($MyQuery);
                 if (safe_w_affected_rows()) {
                     if ($tmpTeam) {
-                        MakeTeamsAbs(null, null, null);
+                        $absCalcObj = Obj_RankFactory::create('AbsTeam', array('events' => $tmpEvent));
+                        if ($absCalcObj->calculate()) {
+                            foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                                if(!ResetShootoff($e,1,0)) {
+                                    $Errore=1;
+                                }
+                            }
+                            foreach ($absCalcObj->getEventsTeamMemberChanged() as $eventAbs) {
+                                runJack("QRTeamComponentUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "TourId" => $_SESSION['TourId']));
+                            }
+                        }
+                        runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $tmpEvent, "Team" => 1, "TourId" => $_SESSION['TourId']));
                     } else {
-                        Obj_RankFactory::create('Abs', array('tournament' => $_SESSION['TourId'], 'events' => $tmpEvent, 'dist' => 0))->calculate();
-                        runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $tmpEvent, "Team" => 0, "TourId" => $_SESSION['TourId']));
+                        $absCalcObj = Obj_RankFactory::create('Abs', array('tournament' => $_SESSION['TourId'], 'events' => $tmpEvent, 'dist' => 0));
+                        if ($absCalcObj->calculate()) {
+                            foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                                if(!ResetShootoff($e,0,0)) {
+                                    $Errore=1;
+                                }
+                                for ($j = 1; $j <= 2; ++$j) {
+                                    ResetElimRows($e, $j);
+                                }
+                            }
+                        }
+                        runJack("QRRankUpdate", $_SESSION['TourId'], array("Event"=>$tmpEvent, "Team"=>0, "TourId"=>$_SESSION['TourId']));
                     }
                 }
             }

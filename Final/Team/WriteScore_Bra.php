@@ -18,10 +18,15 @@ if (!CheckTourSession() or !hasFullACL(AclTeams, '', AclReadWrite) or IsBlocked(
 $Continue=true;
 
 foreach ($_REQUEST as $Key => $Value) {
-	$Items=explode('_', $Key);
-	if(count($Items)<4) {
-		continue;
-	}
+    $Items=array_fill(0,5,'');
+    $parts = explode('_', $Key);
+    $Items[0] = array_shift($parts);
+    $Items[1] = array_shift($parts);
+    if($Items[1]=='t') {
+        $Items[4] = array_pop($parts);
+    }
+    $Items[3] = array_pop($parts);
+    $Items[2] = implode('_', $parts);
 	$ee=$Items[2];
 	$mm=$Items[3];
 	$opp = ($mm % 2) ? $mm - 1 : $mm + 1;

@@ -117,7 +117,7 @@ if (safe_w_affected_rows()) {
     if ($RedoBrackets or $ResetSO) {
         // rebuild Teams/Individuals
         if ($Team) {
-            MakeTeamsAbs(null, null, null);
+            MakeTeamsAbs(null,null, $_REQUEST['event']);
         } else {
             MakeIndAbs();
         }

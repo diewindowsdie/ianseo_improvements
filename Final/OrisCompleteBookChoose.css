@@ -1,0 +1,18 @@
+.ToDelete {color:red;}
+.ml-5 {margin-left:2em!important;}
+.mr-5 {margin-right:2em!important;}
+input[type="checkbox"] {margin-left:0.5em; margin-right:0.5em; transform:scale(1.25);}
+.hidden {display:none;}
+
+.flexLines {display:flex;align-items: center;width:max-content;}
+.flexLines > div {flex:1 0 auto; padding:0.125em 0.25em; white-space: nowrap;}
+.flexLines > div:first-of-type {flex:1 0 15em}
+.flexLines > div:last-of-type {flex:1 1 10em}
+
+.Tabella.freeWidth tr {
+    line-height: 2;
+}
+
+.Tabella.freeWidth {
+    min-width: 75% !important;
+}

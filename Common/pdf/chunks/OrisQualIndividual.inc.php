@@ -52,7 +52,7 @@ if(count($rankData['sections'])) {
 		$snapDistance = ($PdfData->family=='Snapshot' ? $section['meta']['snapDistance']: 0);
 
 		//Preparo l'array di header di stampa
-		$arrTitles=array("@Rank","@Back No.#", "@Name", "@NOC");
+		$arrTitles=array("@Rank","@Target#", "@Name", "@NOC");
 		$arrSizes=array();
 		if($section['meta']['running']) {
 			$arrSizes=array(10,10,35 + $AddSize,10);

@@ -35,6 +35,7 @@ $lang['AutoCHK-Names']='Checks also Given/Family names';
 $lang['AutoCHK-nobody']='Nobody with this Code is in the DB at the moment... PLEASE PROCEED TO THE DESK';
 $lang['AutoCHK-PaidPracticeExtra']='Paid Practice flag';
 $lang['AutoCHK-Print']='Show Print Dialog';
+$lang['AutoCHK-Summary']='Summary Table';
 $lang['BackCat']='Category Background';
 $lang['BackColor']='Background Colour';
 $lang['BackNoComplete']='Complete Athlete Number';

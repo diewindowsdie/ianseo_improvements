@@ -1,7 +1,7 @@
 <?php
 	require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
 	require_once('Common/Fun_FormatText.inc.php');
-
+    require_once('Qualification/Fun_Qualification.local.inc.php');
 /****** Controller ******/
 	$id=(isset($_REQUEST['id']) ? $_REQUEST['id'] : null);
 	$countryCode=(isset($_REQUEST['country_code']) ? $_REQUEST['country_code'] : null);
@@ -21,23 +21,13 @@
 
 	$coId=0;
 	$coName='';
-	if (!IsBlocked(BIT_BLOCK_PARTICIPANT))
-	{
-		if (strlen($countryCode)>0)
-		{
-			$query
-				= "SELECT "
-					. "CoId,CoName "
-				. "FROM "
-					. "Countries "
-				. "WHERE "
-					. "CoCode=" . StrSafe_DB($countryCode) . " AND CoTournament=" . $tourId . " ";
+	if (!IsBlocked(BIT_BLOCK_PARTICIPANT)) {
+		if (strlen($countryCode)>0) {
+			$query = "SELECT CoId,CoName FROM Countries WHERE CoCode=" . StrSafe_DB($countryCode) . " AND CoTournament=" . $tourId;
 			$rs=safe_r_sql($query);
 
-			if ($rs)
-			{
+			if ($rs) {
 				$count=safe_num_rows($rs);
-
 				$countryCode=mb_convert_case($countryCode, MB_CASE_UPPER, "UTF-8");
 			// se non c'è lo aggiungo
 				if ($count==0) {
@@ -51,20 +41,23 @@
 					//$coName=$myRow->CountryName;
 					$coName=AdjustCaseTitle($myRow->CoName);
 					$coId=$myRow->CoId;
-				}
-				else
-					$error=1;
-			}
-			else
-				$error=1;
+				}else {
+                    $error = 1;
+                }
+			}else {
+                $error = 1;
+            }
 		}
-	}
-	else
-		$error=1;
+	} else {
+        $error = 1;
+    }
 
 	if ($error==0) {
 		$query = "UPDATE Entries SET EnCountry3=" . StrSafe_DB($coId) . " WHERE EnId=" . StrSafe_DB($id) . " ";
 		$rs=safe_w_sql($query);
+        if(safe_w_affected_rows()) {
+            MakeTeamsAbs();
+        }
 		if($EnSelect=GetAccBoothEnWhere($id, true, true)) {
 			LogAccBoothQuerry("UPDATE Entries SET EnCountry3=(select CoId from Countries were CoCode='$countryCode' and CoTournament=§TOCODETOID§) where $EnSelect");
 		}

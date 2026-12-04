@@ -35,6 +35,7 @@ $lang['AutoCHK-Names']='Accetta ricerca anche su Cognome/Nome';
 $lang['AutoCHK-nobody']='Nessun riscontro di questo codice nel Database... PER FAVORE PROCEDI AL DESK';
 $lang['AutoCHK-PaidPracticeExtra']='Bandiera allenamento a pagamento';
 $lang['AutoCHK-Print']='Stampa Accrediti Automaticamente';
+$lang['AutoCHK-Summary']='Tabella riassuntiva';
 $lang['BackCat']='Sfondo secondo Classe/Divisione';
 $lang['BackColor']='Colore di sfondo';
 $lang['BackNoComplete']='Pettorale Completo';

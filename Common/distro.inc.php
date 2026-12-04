@@ -1,6 +1,6 @@
 <?php
 define('ProgramRelease', 'STABLE');
-define('ProgramBuild', 'rev 366 [improvements v6.7.2]');
+define('ProgramBuild', 'rev 49 [improvements v6.7.2]');
 define("CurrentTag", "v6.7.2");
 //pre-релизы собираются из ветки live - это lts ветка, предназначенная для проведения крупных соревнований, в нее попадают только критически важные обновления
 define("UsePreReleases", false);
@@ -15,6 +15,7 @@ else
 
 
 // Main Versions of Ianseo...
+// 2026-10-26 => If you want to be original, then be ready to be copied. (Coco Chanel)
 // 2026-03-01 => By failing to prepare, you are preparing to fail. (Benjamin Franklin)
 // 2025-09-03 => Congratulations to Greg Easton, 10th President of World Archery - Change is the essential process of all existence. (Spock)
 // 2025-05-29 => Truly wonderful the mind of a child is! Welcome Giorgio a.k.a. Gaba 2.0

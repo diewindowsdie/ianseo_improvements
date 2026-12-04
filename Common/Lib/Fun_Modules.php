@@ -150,30 +150,144 @@ function removeJack($JackEvent, $notifiedModule, $TourId=0) {
 	}
 }
 
-function runJack($JackEvent, $TourId=0, $param=array()) {
-    $udpData = getModuleParameter('UDPBroadcast', 'setup', array('enable'=>false, 'port'=>1701, 'jackDisable'=>false), $TourId);
-    if($udpData['enable']) {
-        $msg = json_encode(array('comp'=>getCodeFromId($TourId), 'evt'=>$JackEvent, 'data'=>$param));
-        $sock = socket_create(AF_INET, SOCK_DGRAM, SOL_UDP);
-        if($sock !== false) {
-            @socket_set_option($sock, SOL_SOCKET, SO_BROADCAST, 1);
-            if(($ifList = net_get_interfaces())!==false) {
-                foreach ($ifList as $ifName=>$ifUni) {
-                    if(isset($udpData['interfaces']) and count($udpData['interfaces'])!=0 and !in_array($ifName, $udpData['interfaces'])) {
-                        continue;
-                    }
-                    foreach ($ifUni['unicast'] as $if) {
-                        if (array_key_exists('broadcast', $if)) {
-                            @socket_sendto($sock, $msg, strlen($msg), 0, $if['broadcast'], $udpData['port']);
-                        }
-                    }
-                }
-            } else {
-                @socket_sendto($sock, $msg, strlen($msg), 0, "255.255.255.255", $udpData['port']);
-            }
+/**
+ * Self-repairing UDP broadcast with active buffer draining/flushing.
+ *
+ * @param mixed $TourId
+ * @param mixed $JackEvent
+ * @param mixed $param
+ * @param array $udpData Expected keys: 'port' (int), optional 'interfaces' (array)
+ * @return bool
+ */
+function sendUdpBroadcastAsync($TourId, $JackEvent, $param, array $udpData) {
+    static $sock = null;
+    static $broadcastIps = null;
+
+    // Helper: Rebuild and re-initialize socket handle
+    $rebuildSocket = function () use (&$sock) {
+        if ($sock !== null && is_resource($sock)) {
             @socket_close($sock);
         }
+        $sock = null;
+
+        $newSock = socket_create(AF_INET, SOCK_DGRAM, SOL_UDP);
+        if ($newSock === false) {
+            return false;
+        }
+
+        @socket_set_option($newSock, SOL_SOCKET, SO_BROADCAST, 1);
+        @socket_set_nonblock($newSock);
+
+        // Maximize send buffer (8MB -> 4MB -> 1MB fallback)
+        if (!@socket_set_option($newSock, SOL_SOCKET, SO_SNDBUF, 8388608)) {
+            if (!@socket_set_option($newSock, SOL_SOCKET, SO_SNDBUF, 4194304)) {
+                @socket_set_option($newSock, SOL_SOCKET, SO_SNDBUF, 1048576);
+            }
+        }
+
+        $sock = $newSock;
+        return true;
+    };
+
+    // Helper: Drain unread socket errors from the OS kernel queue
+    $flushSocketErrors = function () use (&$sock, $rebuildSocket) {
+        if ($sock === null || !is_resource($sock)) {
+            return;
+        }
+
+        // Reading SO_ERROR clears the pending error state from the socket's internal OS queue
+        $soError = @socket_get_option($sock, SOL_SOCKET, SO_ERROR);
+
+        // Clear PHP-level error state
+        socket_clear_error($sock);
+
+        // If the OS socket reported a broken pipe, bad descriptor, or memory overrun, recycle it
+        if ($soError !== 0 && $soError !== false) {
+            $rebuildSocket();
+        }
+    };
+
+    // 1. Ensure a valid socket handle exists
+    if ($sock === null && !$rebuildSocket()) {
+        return false;
     }
+
+    // 2. Resolve target broadcast addresses (cached in memory)
+    if ($broadcastIps === null) {
+        $broadcastIps = [];
+        $ifList = @net_get_interfaces();
+
+        if ($ifList !== false) {
+            foreach ($ifList as $ifName => $ifUni) {
+                if (isset($udpData['interfaces']) && count($udpData['interfaces']) > 0 && !in_array($ifName, $udpData['interfaces'], true)) {
+                    continue;
+                }
+                foreach ($ifUni['unicast'] as $if) {
+                    if (isset($if['broadcast']) && filter_var($if['broadcast'], FILTER_VALIDATE_IP)) {
+                        $broadcastIps[] = $if['broadcast'];
+                    }
+                }
+            }
+        }
+
+        if (empty($broadcastIps)) {
+            $broadcastIps[] = '255.255.255.255';
+        }
+    }
+
+    // 3. Prepare payload
+    $payloadData = [
+        'comp' => getCodeFromId($TourId),
+        'evt'  => $JackEvent,
+        'data' => $param
+    ];
+
+    $msg = json_encode($payloadData) . "\n";
+    $msgLength = strlen($msg);
+    $port = (int)($udpData['port'] ?? 0);
+
+    if ($port <= 0) {
+        return false;
+    }
+
+    // 4. Send with inline error check & post-transmission drain
+    $allSent = true;
+
+    foreach ($broadcastIps as $ip) {
+        $sentBytes = socket_sendto($sock, $msg, $msgLength, 0, $ip, $port);
+
+        if ($sentBytes === false) {
+            // Socket stuck or buffered out -> Clear error queue & rebuild handle
+            $flushSocketErrors();
+
+            // Retry sending once on a clean socket
+            if ($sock !== null) {
+                $sentBytes = socket_sendto($sock, $msg, $msgLength, 0, $ip, $port);
+            }
+
+            if ($sentBytes === false) {
+                $allSent = false;
+            }
+        }
+    }
+
+    // 5. POST-TRANSMISSION FLUSH: Force-clear pending OS socket errors/locks
+    $flushSocketErrors();
+
+    return $allSent;
+}
+
+function runJack($JackEvent, $TourId=0, $param=array()) {
+    global $CFG;
+    if(module_exists('MQTTDistribution')) {
+        require_once($CFG->DOCUMENT_PATH.'Modules/MQTTDistribution/LibMsgMQTT.inc.php');
+        sendMqttMessageAsync($TourId, $JackEvent, $param);
+    }
+    $udpData = getModuleParameter('UDPBroadcast', 'setup', array('enable'=>false, 'port'=>1701, 'jackDisable'=>false), $TourId);
+    if($udpData['enable']) {
+        sendUdpBroadcastAsync($TourId, $JackEvent, $param, $udpData);
+    }
+
 
     if(!($udpData['jackDisable'])) {
         //IMPORTANT: Don't change name of $Targets Variable!!!! Used in API-JSON call

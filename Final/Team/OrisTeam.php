@@ -18,6 +18,12 @@ if(isset($_REQUEST["IncBrackets"]) AND $_REQUEST["IncBrackets"]==1 AND ($_REQUES
 	$pdf->SetAutoPageBreak(true,(OrisPDF::bottomMargin+$pdf->extraBottomMargin));
 
 	include(PdfChunkLoader('OrisScoreTeam.inc.php'));
+} else if(isset($_REQUEST["IncBrackets"]) AND $_REQUEST["IncBrackets"]==1 AND ($_REQUEST['OrisCE']??'')=='92') {
+	require_once('Common/OrisFunctions.php');
+	require_once('Common/pdf/PdfChunkLoader.php');
+	$PdfData=getMedalList(true, 0, $_REQUEST['Event']??'',1,true);
+	$pdf = new OrisPDF('C92B', $PdfData->Description);
+	include(PdfChunkLoader('OrisMedalListByEvent.inc.php'));
 } else {
 	$pdf = new OrisBracketPDF('C75C', 'Result Brackets');
 

@@ -197,9 +197,10 @@ function UpdatePreOpen($TournamentID) {
         to_save_version($TournamentID, '2026-06-17 19:20:01');
     }
 
-    if($version<'2026-09-14 00:00:04') {
-        updateTargetShape_20260914($TournamentID);
-        to_save_version($TournamentID, '2026-09-14 00:00:04');
+    if($version<'2026-10-26 09:30:00') {
+        updateTargetShape_20261026($TournamentID);
+        updateTeamEligible_20261026($TournamentID);
+        to_save_version($TournamentID, '2026-10-26 09:30:00');
     }
 
     to_save_version($TournamentID, $DbVersion);

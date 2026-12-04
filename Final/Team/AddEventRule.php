@@ -76,7 +76,7 @@ calcMaxTeamPerson(array($_REQUEST['EvCode']));
 // reset of the Event's SO
 ResetShootoff($_REQUEST['EvCode'],1,0);
 //Rebuild Teams
-MakeTeamsAbs(null,null,null);
+MakeTeamsAbs(null,null,$_REQUEST['EvCode']);
 if($JSON['rules']) {
     $JSON['error']=0;
 }

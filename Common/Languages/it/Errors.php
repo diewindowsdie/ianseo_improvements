@@ -69,6 +69,7 @@ $lang['MissingAccreditation']='Manca l\'accreditamento online!';
 $lang['MissingData']='Mancano dei dati';
 $lang['MissingPhpIntlModule']='La traslitterazione può essere fatta installando o attivando il modulo php-intl';
 $lang['MissingZipExtension']='Installare/abilitare l\'estensione ZIP in PHP per avere la possibilità di scaricare tutta la competizione in una volta sola.';
+$lang['MultipleTargetAssigned']='Piazzole di qualifica assegnate più volte';
 $lang['MysqlInnoDbProcess']='I@nseo aggiornerà il database per migliorare le prestazioni. Questa operazione potrebbe richiedere del tempo.';
 $lang['MysqlUpdateNeeded']='Stai utilizzando un Server Mysql molto vecchio. Si prega di aggiornare il server, XAMP, WAMP o LAMP a una versione più recente o reinstallare I@nseo da zero.';
 $lang['NameNotEmpty']='Il nome non può essere vuoto';

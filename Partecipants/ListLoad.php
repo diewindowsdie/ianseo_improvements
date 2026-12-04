@@ -1136,7 +1136,24 @@ if($DataSource) {
                 }
             }
         }
+        MakeIndAbs();
+        MakeTeamsAbs();
         $Rows=GetRows();
+    }
+
+    // updates the Athlete status in Entries
+    $Now=date('Y-m-d H:i:s');
+    safe_w_sql("update Entries left join Divisions on EnDivision=DivId and EnTournament=DivTournament left join Classes on EnClass=ClId and EnTournament=ClTournament
+			set
+			EnTimestamp=if(EnAthlete=if(DivAthlete is null,0,if(ClAthlete is null,0,DivAthlete and ClAthlete)), EnTimestamp, '$Now'),
+			EnAthlete=if(DivAthlete is null,0,if(ClAthlete is null,0,DivAthlete and ClAthlete))
+			where EnTournament={$_SESSION['TourId']}");
+
+    $q=safe_r_sql("select EnId, EnAthlete from Entries where EnTimestamp='$Now'");
+    while($r=safe_fetch($q)) {
+        if($Where=GetAccBoothEnWhere($r->EnId, true, true)) {
+            LogAccBoothQuerry("update Entries set EnAthlete='$r->EnAthlete', EnTimestamp='$Now' where $Where");
+        }
     }
 
     if(count($doRecalcQualRank)) {
@@ -1163,32 +1180,38 @@ if($DataSource) {
         Obj_RankFactory::create('DivClass',array('tournament' => $_SESSION['TourId'], 'events'=>$evDivCl,'dist'=>$Dist))->calculate();
         Obj_RankFactory::create('DivClass',array('tournament' => $_SESSION['TourId'], 'events'=>$evDivCl,'dist'=>0))->calculate();
         if(count($evAbsI)) {
-            Obj_RankFactory::create('Abs',array('tournament' => $_SESSION['TourId'], 'events'=>$evDivCl,'dist'=>$Dist))->calculate();
-            Obj_RankFactory::create('Abs',array('tournament' => $_SESSION['TourId'], 'events'=>$evDivCl,'dist'=>0))->calculate();
+            foreach ($evAbsI as $AbsI) {
+                runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $AbsI, "Team" => 0, "TourId" => $_SESSION['TourId']));
+            }
+            $absCalcObj = Obj_RankFactory::create('Abs', array('events' => $evAbsI, 'dist' => 0));
+            if ($absCalcObj->calculate()) {
+                foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                    if(!ResetShootoff($e,0,0)) {
+                        $Errore=1;
+                    }
+                    for ($j = 1; $j <= 2; ++$j) {
+                        ResetElimRows($e, $j);
+                    }
+                }
+            }
         }
         if(count($evAbsT)) {
-            MakeTeamsAbs();
+            $absCalcObj = Obj_RankFactory::create('AbsTeam', array('events' => $evAbsT));
+            if ($absCalcObj->calculate()) {
+                foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                    if(!ResetShootoff($e,1,0)) {
+                        $Errore=1;
+                    }
+                }
+                foreach ($absCalcObj->getEventsChanged() as $eventAbs) {
+                    runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "Team" => 1, "TourId" => $_SESSION['TourId']));
+                }
+                foreach ($absCalcObj->getEventsTeamMemberChanged() as $eventAbs) {
+                    runJack("QRTeamComponentUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "TourId" => $_SESSION['TourId']));
+                }
+            }
         }
     }
-
-	// updates the Athlete status in Entries
-	$Now=date('Y-m-d H:i:s');
-	safe_w_sql("update Entries left join Divisions on EnDivision=DivId and EnTournament=DivTournament left join Classes on EnClass=ClId and EnTournament=ClTournament
-			set
-			EnTimestamp=if(EnAthlete=if(DivAthlete is null,0,if(ClAthlete is null,0,DivAthlete and ClAthlete)), EnTimestamp, '$Now'),
-			EnAthlete=if(DivAthlete is null,0,if(ClAthlete is null,0,DivAthlete and ClAthlete))
-			where EnTournament={$_SESSION['TourId']}");
-
-	$q=safe_r_sql("select EnId, EnAthlete from Entries where EnTimestamp='$Now'");
-	while($r=safe_fetch($q)) {
-		if($Where=GetAccBoothEnWhere($r->EnId, true, true)) {
-			LogAccBoothQuerry("update Entries set EnAthlete='$r->EnAthlete', EnTimestamp='$Now' where $Where");
-		}
-	}
-	//	// deletes the qualifications entry for non athletes
-	//	safe_w_sql("delete from Qualifications where QuId in (select EnId from Entries where EnAthlete!='1' and EnTournament={$_SESSION['TourId']})");
-
-	MakeIndAbs();
 }
 
 $PAGE_TITLE=get_text('ListLoad','Tournament');

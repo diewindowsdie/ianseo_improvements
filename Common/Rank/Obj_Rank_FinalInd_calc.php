@@ -58,19 +58,17 @@
 		protected function writeRow($id,$event,$rank)
 		{
 			$date=date('Y-m-d H:i:s');
-			$q="
-				UPDATE
-					Individuals
-				SET
-					IndRankFinal={$rank},
-					IndTimestampFinal='{$date}'
-				WHERE
-					IndTournament={$this->tournament} AND IndEvent='{$event}' AND IndId={$id} and IndIrmTypeFinal<15
-			";
+			$q="UPDATE Individuals SET IndRankFinal={$rank} 
+                   WHERE IndTournament={$this->tournament} AND IndEvent='{$event}' AND IndId={$id} and IndIrmTypeFinal<15";
 			//print $q.'<br><br>';
-			$r=safe_w_sql($q);
+            safe_w_sql($q);
+            if(safe_w_affected_rows()>0) {
+                safe_w_sql("UPDATE Individuals SET IndTimestampFinal='{$date}' 
+                   WHERE IndTournament={$this->tournament} AND IndEvent='{$event}' AND IndId={$id} and IndIrmTypeFinal<15");
+                $this->rankChanged[] = $event;
+            }
 
-			return ($r!==false);
+			return true;
 		}
 
 	/*
@@ -103,11 +101,12 @@
 				SET
 					IndRankFinal=IF(IndRank> coalesce(sqyQualified, IF(EvElim1=0 && EvElim2=0, EvNumQualified, IF(EvElim1=0,EvElim2,EvElim1))), IndRank, 0),
 					IndTimestampFinal='{$date}'
-				WHERE IndTournament={$this->tournament} AND EvCode='{$event}' AND EvTeamEvent=0
-
-			";
-			//print $q;exit;
-			return (safe_w_sql($q)!==false);
+				WHERE IndTournament={$this->tournament} AND EvCode='{$event}' AND EvTeamEvent=0";
+            safe_w_sql($q);
+            if(safe_w_affected_rows()>0) {
+                $this->rankChanged[] = $event;
+            }
+			return true;
 		}
 
 	/**
@@ -146,8 +145,11 @@
 				WHERE
 					ElTournament={$this->tournament} AND ElEventCode='{$event}' AND ElElimPhase=0 AND ElRank>{$num}
 			";
-		//print $q	;exit;
-			return (safe_w_sql($q)!==false);
+            safe_w_sql($q);
+            if(safe_w_affected_rows()>0) {
+                $this->rankChanged[] = $event;
+            }
+            return true;
 		}
 
 	/**
@@ -186,8 +188,11 @@
 				WHERE
 					ElTournament={$this->tournament} AND ElEventCode='{$event}' AND ElElimPhase=1 AND ElRank>{$num}
 			";
-	//print $q;exit;
-			return (safe_w_sql($q)!==false);
+            safe_w_sql($q);
+            if(safe_w_affected_rows()>0) {
+                $this->rankChanged[] = $event;
+            }
+            return true;
 		}
 
 	/**
@@ -337,24 +342,26 @@
                         safe_w_SQL("UPDATE Finals SET FinAverageMatch='{$avg[2]}', FinAverageTie='{$avg[3]}' WHERE FinTournament='{$this->tournament}' AND FinEvent='$EventToUse' AND FinMatchNo='{$myRow->OppRealMatchNo}'");
                         $myRow=safe_fetch($rs);
                     }
-                    if($isField3d) {
-                        asort($lstMatches);
-                    } else {
-                        arsort($lstMatches);
-                    }
-                    $pos=$firstRankedPosition+numMatchesByPhase($phase)+SavedInPhase($phase);
-                    $rank=$pos;
-                    $oldScore=-1;
-                    foreach ($lstMatches as $match=>$score) {
-                        if($toWrite[$match]['id']==0) {
-                            continue;
+                    if(count($lstMatches)>=numMatchesByPhase($phase)) {
+                        if($isField3d) {
+                            asort($lstMatches);
+                        } else {
+                            arsort($lstMatches);
                         }
-                        if($oldScore!=$score) {
-                            $rank=$pos;
-                            $oldScore=$score;
+                        $pos = $firstRankedPosition + numMatchesByPhase($phase) + SavedInPhase($phase);
+                        $rank = $pos;
+                        $oldScore = -1;
+                        foreach ($lstMatches as $match => $score) {
+                            if ($toWrite[$match]['id'] == 0) {
+                                continue;
+                            }
+                            if ($oldScore != $score) {
+                                $rank = $pos;
+                                $oldScore = $score;
+                            }
+                            $this->writeRow($toWrite[$match]['id'], $toWrite[$match]['event'], $rank);
+                            $pos++;
                         }
-                        $this->writeRow($toWrite[$match]['id'],$toWrite[$match]['event'],$rank);
-                        $pos++;
                     }
 				}
 			} else {
@@ -382,6 +389,7 @@
 	 * @see ianseo/Common/Rank/Obj_Rank#calculate()
 	 */
 		public function calculate() {
+            $this->rankChanged = array();
 			if (count($this->opts['eventsC'])>0) {
 				foreach ($this->opts['eventsC'] as $c) {
 					list($event,$phase)=explode('@',$c);
@@ -419,6 +427,7 @@
 						return false;
 				}
 			}
+            $this->rankChanged = array_unique($this->rankChanged);
 			return true;
 		}
 

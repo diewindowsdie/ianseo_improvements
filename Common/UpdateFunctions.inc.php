@@ -568,13 +568,6 @@ function updateEliminationEvents_20180114($ToId=0) {
 			case  '2': $Selected=  4; $Pass= 0; break;
 		}
 
-		// TODO: calculate the first selected based on the outcome of previous phase
-		//$First=1;
-		//$done[$r->EvTeamEvent][$r->EvTeamEvent][$r->EvCode]=$Pass;
-		//if(!empty($done[$r->EvTeamEvent][$r->EvTeamEvent][$r->EvCodeParent])) {
-		//	$done[$r->EvTeamEvent][$r->EvTeamEvent][$r->EvCode]=$done[$r->EvTeamEvent][$r->EvTeamEvent][$r->EvCodeParent]+$Pass;
-		//	$First=$done[$r->EvTeamEvent][$r->EvTeamEvent][$r->EvCodeParent]+1;
-		//}
 		safe_w_sql("update Events set EvNumQualified=$Selected where EvTournament=$ToId and EvTeamEvent=$r->EvTeamEvent and EvCode='$r->EvCode'");
 	}
 }
@@ -912,8 +905,13 @@ function updateRemoveDNFnoRank_20260607($ToId) {
     safe_w_sql("UPDATE `Individuals` set `IndIrmTypeFinal`=5 where `IndIrmTypeFinal`=7 and `IndTournament` = {$ToId}",false,array());
 }
 
-function updateTargetShape_20260914($ToId) {
+function updateTargetShape_20261026($ToId) {
     foreach(range(1,8) as $i) {
         safe_w_sql("UPDATE TargetFaces INNER JOIN Tournament ON TfTournament=ToId set TfF{$i}=1 where ToId={$ToId} and TfT{$i} in (2,4) and (ToType NOT IN (14,32,36,38,46,47,49) and ToTypeSubRule != 'SetLancClassic') ",false,array());
     }
+}
+
+function updateTeamEligible_20261026($ToId) {
+    safe_w_SQL("UPDATE Teams SET TeIsValidTeam=1 where TeTournament={$ToId} and TeFinEvent=1",false,array());
+    MakeTeamEligibles(array(),$ToId);
 }

@@ -131,35 +131,3 @@ function BlockPhase(Phase) {
 		$(this).toggleClass('disabled', Disable);
 	});
 }
-
-/*
-	---------------------------------- Funzioni associate a SpotMatch.php ----------------------------------
-*/
-function EseguiSubmit()
-{
-	document.getElementById('Command').value='OK';
-	document.FrmVolee.submit();
-	document.getElementById('Command').value='';
-}
-
-// Mette o toglie il dubbio nella textbox Txt
-function GestisciDubbio(Txt)
-{
-	var Tmp=document.getElementById(Txt).value;
-
-	// Tolgo il dubbio
-	if (Tmp.indexOf("*")==Tmp.length-1)
-	{
-		Tmp=Tmp.substring(0,Tmp.length-1);
-	}
-	else	// Metto il dubbio
-	{
-		Tmp=Tmp+"*";
-	}
-
-	document.getElementById(Txt).value=Tmp;
-
-	// Eseguo il submit
-	EseguiSubmit();
-}
-

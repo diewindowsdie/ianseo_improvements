@@ -223,10 +223,6 @@ function saveField($Field, $Value, $EnId, $ToId) {
 		if(in_array($Field, $ArrayRecalc)) {
 			list($indFEventNew, $teamFEventNew, $countryNew, $divNew, $clNew, $subClNew, $zeroNew)=Params4Recalc($EnId);
 
-			// check and recalculates shootoffs for both old and new division
-			RecalculateShootoffAndTeams($ToId, $indFEventOld, $teamFEventOld, $countryOld, $divOld, $clOld, $subClOld, $zeroOld);
-			RecalculateShootoffAndTeams($ToId, $indFEventNew, $teamFEventNew, $countryNew, $divNew, $clNew, $subClNew, $zeroNew);
-
 			// rank di classe x tutte le distanze
 			$q="SELECT ToNumDist FROM Tournament WHERE ToId={$ToId}";
 			$r=safe_r_sql($q);
@@ -238,6 +234,7 @@ function saveField($Field, $Value, $EnId, $ToId) {
 
 			// individuale abs
 			MakeIndAbs();
+            MakeTeamsAbs();
 		}
 
 	}
@@ -376,7 +373,7 @@ function RecalculateShootoffAndTeams($TourId, $indFEvent, $teamFEvent, $country,
 		if (MakeTeams($country, $div . $cl)) {
 			$Errore=1;
 		} else {
-			if (MakeTeamsAbs($country,$div,$cl)) {
+			if (MakeTeamsAbs($div,$cl)) {
 				$Errore=1;
 			}
 		}

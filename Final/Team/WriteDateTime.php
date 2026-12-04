@@ -30,7 +30,12 @@
 				$mm = '';	// matchno estratto dal nome
 				$mm2 = '';	// matchno calcolato
 
-				list(,$cc,$ee,$mm)=explode('_',$Key);
+				$parts = explode('_', $Key);
+				$mm = array_pop($parts);
+				$cc = $parts[1] ?? '';
+				array_shift($parts); // removes 'd'
+				array_shift($parts); // removes 'campo'
+				$ee = implode('_', $parts);
 
 				$mm2=$mm+1;
 				if($cc=='FSScheduledLen' && (strlen(trim($vv))==0 || !$vv))

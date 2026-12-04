@@ -63,6 +63,7 @@ function CreateSessionScorecard($Session, $FromTgt=1, $ToTgt=999, $Options=array
 	$FillWithArrows = !empty($Options["ScoreFilled"]);
 
 	$pdf = new ScorePDF(true);
+    $pdf->setStaffVisibility(false);
 	//error_reporting(E_ALL);
     if(!$FillWithArrows and getModuleParameter('ScorecardsAI', 'Active', '') and module_exists('ScorecardsAI')) {
         $pdf->Aruco=1;
@@ -109,12 +110,11 @@ function CreateSessionScorecard($Session, $FromTgt=1, $ToTgt=999, $Options=array
 	switch($ScoreDraw) {
 		case 'Data': $pdf->NoDrawing(); break;
 		case 'CompleteTotals': $pdf->PrintTotalColumns(); break;
-		case 'FourScoresNFAA':
-            if(empty($pdf->prnGolds)) {
-                $pdf->NoTensOnlyX();
-            }
-            break;
+        case 'FourScoresNFAA': $pdf->PreviousDistSummary(); break;
 	}
+    if(empty($pdf->prnGolds) or empty($pdf->prnXNine)) {
+        $pdf->NoTensOnlyX();
+    }
 
 	if(!isset($Options["TourField3D"])) {
 		$Options["TourField3D"]=''; // target archery

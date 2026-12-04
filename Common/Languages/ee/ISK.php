@@ -10,6 +10,7 @@ $lang['ClearAllDesc']='<strong>Tühjenda kõik</strong> - kustutab kõikide sise
 $lang['ClosestArrow']='Tsentrile lähemal';
 $lang['CompCode']='Võistluse kood';
 $lang['CompInfo']='Võistluse info';
+$lang['Distance']='Distants';
 $lang['EnterCompCode']='Palun sisesta võistluse kood ja proovi uuesti';
 $lang['ExitConfirm']='Kas sa oled kindel, et soovid rakenduse sulgeda?';
 $lang['Help']='Abi';

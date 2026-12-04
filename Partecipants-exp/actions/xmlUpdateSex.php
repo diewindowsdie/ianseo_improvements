@@ -26,16 +26,15 @@
 
 	$tourId=StrSafe_DB($_SESSION['TourId']);
 
-	if (!IsBlocked(BIT_BLOCK_PARTICIPANT))
-	{
+	if (!IsBlocked(BIT_BLOCK_PARTICIPANT)){
 		$query = "UPDATE Entries SET EnSex=" . StrSafe_DB($sex) . " WHERE EnId=" . StrSafe_DB($id);
 		$rs=safe_w_sql($query);
 		if($EnSelect=GetAccBoothEnWhere($id, true, true)) {
 			LogAccBoothQuerry("UPDATE Entries SET EnSex=" . StrSafe_DB($sex) . " WHERE  $EnSelect", $_SESSION['TourCode']);
 		}
-	}
-	else
-		$error=1;
+	} else {
+        $error = 1;
+    }
 /****** End Controller ******/
 
 /****** Output ******/

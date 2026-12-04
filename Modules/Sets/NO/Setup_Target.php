@@ -346,23 +346,27 @@ switch($TourType) {
 		CreateDistanceNew($TourId, $TourType, 'R2', array(array('70 m',70), array('60 m',60), array('50 m',50), array('30 m',30)));
 		CreateDistanceNew($TourId, $TourType, 'R1', array(array('90 m',90), array('70 m',70), array('50 m',50), array('30 m',30)));
 		break;
-	case 22:
-		if($SubRule<3) {
-            // ordinary tournaments
-            CreateDistanceNew($TourId, $TourType, 'F6', array(array('12m-1',12)));
-            CreateDistanceNew($TourId, $TourType, '%5', array(array('12m-1',12)));
-            CreateDistanceNew($TourId, $TourType, '%4', array(array('18m-1',18)));
-            CreateDistanceNew($TourId, $TourType, '%3', array(array('18m-1',18)));
-            CreateDistanceNew($TourId, $TourType, '%2', array(array('18m-1',18)));
-            CreateDistanceNew($TourId, $TourType, '_1', array(array('18m-1',18)));
-            CreateDistanceNew($TourId, $TourType, 'LB1', array(array('18m-1',18)));
-            CreateDistanceNew($TourId, $TourType, 'VI1', array(array('18m-1',18)));
-            CreateDistanceNew($TourId, $TourType, 'OC2', array(array('12m-1',12)));
-
-		} else {
-			// Champs
-			CreateDistanceNew($TourId, $TourType, '%', array(array('18m',18)));
-		}
+	case -22:
+        CreateDistanceNew($TourId, $TourType, 'F6', array(array('12m-1',12)));
+        CreateDistanceNew($TourId, $TourType, '%5', array(array('12m-1',12)));
+        CreateDistanceNew($TourId, $TourType, '%4', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, '%3', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, '%2', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, '_1', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, 'LB1', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, 'VI1', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, 'OC2', array(array('12m-1',12)));
+    case 22:
+        CreateDistanceNew($TourId, $TourType, '%M', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, '%50', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, '%Sr', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, '%U21', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, '%U18', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, '%U15', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, '%U13', array(array('12m-1',12)));
+        CreateDistanceNew($TourId, $TourType, 'AU11', array(array('12m-1',12)));
+        CreateDistanceNew($TourId, $TourType, 'VIU', array(array('18m-1',18)));
+        CreateDistanceNew($TourId, $TourType, 'OCU', array(array('12m-1',12)));
 		break;
 }
 

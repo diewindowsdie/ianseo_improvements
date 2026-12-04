@@ -160,6 +160,16 @@ if($version<'2026-09-14 00:00:04') {
     db_save_version('2026-09-14 00:00:04');
 }
 
+if($version<'2026-10-26 09:30:00') {
+    safe_w_sql("REPLACE INTO `IrmTypes` (`IrmId`, `IrmType`, `IrmShowRank`, `IrmHideDetails`) VALUES (1, '', 0, 0)");
+    $q=safe_r_SQL("SELECT `ToId` FROM `Tournament` where `ToDbVersion`<='2026-10-26 09:30:00'");
+    while($r=safe_fetch($q)) {
+        updateTargetShape_20261026($r->ToId);
+        updateTeamEligible_20261026($r->ToId);
+        safe_w_SQL("UPDATE `Tournament` SET `ToDbVersion`='2026-10-26 09:30:00' where `ToId`={$r->ToId}");
+    }
+    db_save_version('2026-10-26 09:30:00');
+}
 /*
 
 // TEMPLATE

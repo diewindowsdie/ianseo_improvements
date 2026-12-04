@@ -25,26 +25,11 @@ if (isset($_REQUEST['EvCode']) and isset($_REQUEST['DelGroup'])) {
     if(safe_w_affected_rows()) {
         //Calculate MAX no of team component
         calcMaxTeamPerson(array($_REQUEST['EvCode']));
-
-        // Delete Teams row for the event
-        $queries[] = "DELETE FROM Teams WHERE TeTournament=" . StrSafe_DB($_SESSION['TourId']) . " AND TeFinEvent=1 AND TeEvent=" . StrSafe_DB($_REQUEST['EvCode']);
-        // Delete Names
-        $queries[] = "DELETE FROM TeamComponent WHERE TcTournament=" . StrSafe_DB($_SESSION['TourId']) . " AND TcFinEvent=1 AND TcEvent=". StrSafe_DB($_REQUEST['EvCode']);
-        // Delete Final Names
-        $queries[] = "DELETE FROM TeamFinComponent WHERE TfcTournament=" . StrSafe_DB($_SESSION['TourId']) . " AND TfcEvent=" .  StrSafe_DB($_REQUEST['EvCode']);
-        // Clear Grids
-        $queries[] = "UPDATE TeamFinals SET TfTeam=0, TfSubTeam=0, TfScore=0, TfSetScore=0, TfSetPoints='', TfSetPointsByEnd='', TfWinnerSet=0, TfTie=0, 
-                  TfArrowstring='', TfTiebreak='', TfArrowPosition='', TfTiePosition='', TfWinLose=0, 
-                  TfDateTime=NOW(), TfLive=0, TfStatus=0, TfShootFirst=0, TfShootingArchers='', TfConfirmed=0, TfNotes='' 
-                  WHERE TfEvent=" . StrSafe_DB($_REQUEST['EvCode']) . " AND TfTournament=" . StrSafe_DB($_SESSION['TourId']);
-        foreach ($queries as $q) {
-            safe_w_sql($q);
-        }
         safe_w_sql("UPDATE Events SET EvTourRules='' where EvCode=" . StrSafe_DB($_REQUEST['EvCode']) . " AND EvTeamEvent='1' AND EvTournament = " . StrSafe_DB($_SESSION['TourId']));
         // reset shootoff
         ResetShootoff($_REQUEST['EvCode'],1,0);
         //Rebuild Teams
-        MakeTeamsAbs(null,null,null);
+        MakeTeamsAbs(null,null,$_REQUEST['EvCode']);
         $JSON['error']=0;
     }
 }

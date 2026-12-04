@@ -164,6 +164,7 @@ if(count($EventCodes) != 0) {
             // execute the function that will recreate the grids of the events destroyed before
             $FunName($_SESSION['TourId'], "'" . implode("','", $Grids2Handle) . "'");
 
+            $now = getToday('now', 'Y-m-d H:i:s');
             $Sql = "SELECT TeCoId, TeSubTeam, TeRank, TeEvent, TeTournament, GrMatchNo, EvFinalFirstPhase
             FROM Teams 
             INNER JOIN Events ON TeTournament=EvTournament AND TeEvent=EvCode AND EvTeamEvent=1
@@ -178,14 +179,14 @@ if(count($EventCodes) != 0) {
                 if (!array_key_exists($r->TeEvent, $EventHandled)) {
                     $EventHandled[$r->TeEvent] = valueFirstPhase($r->EvFinalFirstPhase);
                 }
-                safe_w_sql("UPDATE TeamFinals SET TfTeam='{$r->TeCoId}', TfSubTeam='{$r->TeSubTeam}', TfDateTime='" . date('Y-m-d H:i:s') . "' WHERE TfEvent='{$r->TeEvent}' AND TfMatchNo={$r->GrMatchNo} AND TfTournament={$r->TeTournament}");
+                safe_w_sql("UPDATE TeamFinals SET TfTeam='{$r->TeCoId}', TfSubTeam='{$r->TeSubTeam}', TfDateTime='{$now}' WHERE TfEvent='{$r->TeEvent}' AND TfMatchNo={$r->GrMatchNo} AND TfTournament={$r->TeTournament}");
 	            if(safe_w_affected_rows()) {
+                    runJack("BracketUpdate", $r->TeTournament, array("Event" => $r->TeEvent, "Team" => 1, "MatchNo" => $r->GrMatchNo, "TourId" => $r->TeTournament));
 					updateOdfTiming('S', $r->TeTournament, $r->TeEvent, 1, $r->GrMatchNo);
 	            }
             }
 
             // Team Components
-            $now = getToday('now', 'Y-m-d H:i:s');
             safe_w_SQL("INSERT INTO TeamFinComponent (TfcCoId, TfcSubTeam, TfcTournament, TfcEvent, TfcId, TfcOrder, TfcTimeStamp) 
 				SELECT TcCoId, TcSubTeam, TcTournament, TcEvent, TcId, TcOrder, '{$now}'
 				FROM TeamComponent 
@@ -204,7 +205,11 @@ if(count($EventCodes) != 0) {
                 move2NextPhaseTeam($firstPhase, $evCode, null);
             }
             // Calculate Final rank of the ones out of the grids
-            Obj_RankFactory::create('FinalTeam', array('eventsC' => $tmpRecalcs))->calculate();
+            $absCalcObj = Obj_RankFactory::create('FinalTeam', array('eventsC' => $tmpRecalcs));
+            $absCalcObj->calculate();
+            foreach($absCalcObj->getEventsChanged() as $e) {
+                runJack("FinRankUpdate", $_SESSION['TourId'], array("Event" => $e, "Team" => 1, "MatchNo" => 999, "TourId" => $_SESSION['TourId']));
+            }
         }
         foreach ($UnresolvedEvents as $evCode) {
             ResetShootoff($evCode, 1, 0);

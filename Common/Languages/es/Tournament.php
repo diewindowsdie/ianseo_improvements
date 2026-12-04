@@ -1477,7 +1477,6 @@ $lang['Type_ProAMIndoor']='Sala ProAm';
 $lang['Type_SweForestRound']='Serie Sueca de Bosque';
 $lang['Type_WA_RunArchery']='Carrera Arco';
 $lang['UDPEnable']='Habilitar la transmisión UDP';
-$lang['UDPNotification']='Notificaciones UDP';
 $lang['UDPPort']='Puerto UDP';
 $lang['Unisex']='Unisex';
 $lang['Unset-DSQ']='Retirar DSQ';

@@ -13,7 +13,12 @@ function refreshForm(resetBcode=false) {
     $('#Frm').submit();
 }
 function sendTarget(tgt) {
-    console.log(tgt);
     $('#bib').val('@'+tgt);
     $('#Frm').submit();
+}
+
+function confirmFullSigned() {
+    if(confirm(MsgConfirm)) {
+        window.location.href = window.location.href.replace(/&B=[^&]+/, '').replace(/&C=[^&]+/, '')+'&C=ALL-SIGNED';
+    }
 }

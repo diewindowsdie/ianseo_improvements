@@ -220,10 +220,14 @@ $IncludeJquery=true;
 			</a>
 		</td>
 		<td class="Center" width="20%">
-			<div style="float:right"><select id="TeamEvents[]" multiple="multiple" size="8"><?php
+			<div style="float:right"><select id="TeamEvents" multiple="multiple" size="8"><?php
 			$q=safe_r_sql("select * from Events where EvTeamEvent=0 and EvTournament={$_SESSION['TourId']} order by EvProgr");
 			while($r=safe_fetch($q)) {
-				echo '<option value="'.$r->EvCode.'">'.$r->EvEventName.'</option>';
+				echo '<option value="0'.$r->EvCode.'">I: '.$r->EvEventName.'</option>';
+			}
+			$q=safe_r_sql("select * from Events where EvTeamEvent=1 and EvTournament={$_SESSION['TourId']} order by EvProgr");
+			while($r=safe_fetch($q)) {
+				echo '<option value="1'.$r->EvCode.'">T: '.$r->EvEventName.'</option>';
 			}
 			?></select></div>
 			<a href="OrisTeamList.php" class="Link" target="ORISPrintOut" onclick="CheckOrisTeam(this)">

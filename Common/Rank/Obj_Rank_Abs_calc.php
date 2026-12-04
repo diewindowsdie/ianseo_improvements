@@ -100,6 +100,7 @@
 	 * @see ianseo/Common/Rank/Obj_Rank#calculate()
 	 */
 		public function calculate() {
+            $this->rankChanged = array();
 			$dd = ($this->opts['dist']>0 ? 'D' . $this->opts['dist'] : '');
 
 			$f=$this->safeFilter();
@@ -167,7 +168,7 @@
 					set $sql
 					where IndTournament={$this->tournament}");
 
-			$q="SELECT IndId AS `athId`,IndEvent AS `EventCode`, IndRank as actualRank, EvFinalFirstPhase, EvElim1, EvElim2, EvElimType,
+			$q="SELECT IndId AS `athId`,IndEvent AS `EventCode`, IndRank as actualRank, EvFinalFirstPhase, EvElim1, EvElim2, EvElimType, IndSO as actualSO,
                 coalesce(RrQualified, IF(EvFinalFirstPhase=0,999999,IF(EvElimType=0, EvNumQualified, IF(EvElim1=0,EvElim2,EvElim1)))) as QualifiedNo, EvFirstQualified, ";
             if($this->opts['dist']==0) {
                 $q .= "IF(EvRunning=1,IFNULL(ROUND(IF((EvLockResults OR EvQualBestOfDistances),IndScore,QuScore)/QuHits,3),0),IF((EvLockResults OR EvQualBestOfDistances),IndScore,QuScore)) AS Score, 
@@ -188,7 +189,6 @@
 					{$filter}
 				ORDER BY
 					IndEvent, Score DESC, Gold DESC, XNine DESC";
-				//print $q.'<br><br>';
 			$r=safe_r_sql($q);
 
 			if (safe_num_rows($r)>0) {
@@ -285,42 +285,37 @@
 					$myGoldOld = $myRow->Gold;
 					$myXNineOld = $myRow->XNine;
 
-					$x = false;
-					if($this->opts['dist']==0 AND $myRow->actualRank!=0 AND array_key_exists('skipExisting',$this->opts) AND $this->opts['skipExisting']==1) {
-						$x=$this->setRow(array(
-							array(	// passo 1 item alla volta
-								'ath' 		=> $myRow->athId,
-								'event'		=> $myRow->EventCode,
-								'dist'		=> $this->opts['dist'],
-								'hits'		=> $myRow->Hits,
-								'so'		=> ($so * $myRank)
-							)
-						));
-					} else {
-						$x=$this->setRow(array(
-							array(	// passo 1 item alla volta
-								'ath' 		=> $myRow->athId,
-								'event'		=> $myRow->EventCode,
-								'dist'		=> $this->opts['dist'],
-								'hits'		=> $myRow->Hits,
-								'rank'		=> $myRank,
-								'finalrank' => ($myRow->EvFinalFirstPhase ? -1 : $myRank),
-								'tiebreak'	=> '',
-								'decoded'	=> '',
-                                'closest'	=> 0,
-								'so'		=> ($so * $myRank)
-							)
-						));
+                    $tmpRowData = array(	// passo 1 item alla volta
+                        'ath' 		=> $myRow->athId,
+                        'event'		=> $myRow->EventCode,
+                        'dist'		=> $this->opts['dist'],
+                        'hits'		=> $myRow->Hits,
+                        'rank'		=> $myRank,
+                        'finalrank' => ($myRow->EvFinalFirstPhase ? -1 : $myRank),
+                        'tiebreak'	=> '',
+                        'decoded'	=> '',
+                        'closest'	=> 0,
+                        'so'		=> ($so * $myRank)
+                    );
+					if($this->opts['dist']==0 AND $myRow->actualRank!=0 AND $myRow->actualSO!=0 and $myRow->actualSO==($so * $myRank) AND array_key_exists('skipExisting',$this->opts) AND $this->opts['skipExisting']==1) {
+                        $tmpRowData = array(	// passo 1 item alla volta
+                            'ath' 		=> $myRow->athId,
+                            'event'		=> $myRow->EventCode,
+                            'dist'		=> $this->opts['dist'],
+                            'hits'		=> $myRow->Hits,
+                            'so'		=> ($so * $myRank)
+                        );
 					}
-
-					//print '..'.$x.'<br>';
-					if ($x===false)
-						return false;
+                    if(($x=$this->setRow(array($tmpRowData))) === false) {
+                        return false;
+					}
+                    if($myRank != $myRow->actualRank AND ($so * $myRank)!=$myRow->actualSO) {
+                        $this->rankChanged[] = $myRow->EventCode;
+                    }
 				}
 			}
-
+            $this->rankChanged = array_unique($this->rankChanged);
 			return true;
-
 		}
 
 	/**

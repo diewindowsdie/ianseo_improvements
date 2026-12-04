@@ -58,6 +58,12 @@
 		 * @var bool signals if the events have been flighted in some competitions (eg NFAA)
 		 */
 		protected $Flighted=false;
+        /**
+         * @var array|boolean containing all the events where data has been changed, to decide next OP (i.e. for SO reset), true if not implemented, false if no SO
+         */
+        protected $rankChanged=array();
+        protected $teamMemberChanged=array();
+        protected $scoreChanged=array();
 		protected $SoColumn='0';
 
 	/**
@@ -67,9 +73,8 @@
 	 * @param mixed[] $opts: opzioni per la rank
 	 * @return void
 	 */
-		public function __construct($opts=null)
-		{
-			$this->opts=$opts;
+		public function __construct($opts=null)	{
+            $this->opts=$opts;
 
 			if (is_array($this->opts) and array_key_exists('tournament',$this->opts)) {
 				$this->tournament=$this->opts['tournament'];
@@ -127,6 +132,19 @@
 		public function getData() {
 			return $this->data;
 		}
+
+        public function getEventsRankChanged() {
+            return $this->rankChanged;
+        }
+
+        public function getEventsTeamMemberChanged() {
+            return $this->teamMemberChanged;
+        }
+
+        public function getEventsChanged() {
+            return array_unique(array_merge($this->teamMemberChanged,$this->scoreChanged,$this->rankChanged));
+        }
+
 
 		public function getOpts()
 		{

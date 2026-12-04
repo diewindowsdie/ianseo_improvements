@@ -36,7 +36,7 @@ switch($_REQUEST['act']) {
         if(!is_numeric($_REQUEST['type'])) {
             JsonOut($JSON);
         }
-        $Type=intval($_REQUEST['type']);
+        $Type= (int)$_REQUEST['type'];
 
 		if($EVENT->EvElimType==5 and $Type!=5) {
 			// destroys all the round robin thing!
@@ -51,6 +51,9 @@ switch($_REQUEST['act']) {
 		}
 
         switch($Type) {
+            case 6:
+                safe_w_sql("update Events set EvElimType=6, EvElim1=0, EvE1Arrows=0, EvE1Ends=0, EvE1SO=0, EvElim2=0, EvE2Arrows=0, EvE2Ends=0, EvE2SO=0 where EvTournament=" . StrSafe_DB($_SESSION['TourId']) . " AND EvTeamEvent='0' and EvCode=".StrSafe_DB($_REQUEST['ev']));
+                break;
 	        case 5: // Round Robin, We only ask for number of levels in EvELim1
             	if($EVENT->EvElimType!=$Type) {
 	                safe_w_sql("update Events set 
