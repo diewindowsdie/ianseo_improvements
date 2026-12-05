@@ -1,7 +1,7 @@
 <?php
 define('ProgramRelease', 'STABLE');
-define('ProgramBuild', 'rev 49 [improvements v6.7.2]');
-define("CurrentTag", "v6.7.2");
+define('ProgramBuild', 'rev 49 [improvements v7.0]');
+define("CurrentTag", "v7.0");
 //pre-релизы собираются из ветки live - это lts ветка, предназначенная для проведения крупных соревнований, в нее попадают только критически важные обновления
 define("UsePreReleases", false);
 define("DefaultCompetitionResultsPagePrefix", "Common/Results/public/competition.php?code=");
