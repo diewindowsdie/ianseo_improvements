@@ -14,7 +14,7 @@ if(!empty($PdfData->HeaderPool)) {
 		$First=true;
 
 		foreach($PdfData->rankData['sections'] as $section) {
-			$arrTitles=array("Rank","Back No.#", "Name", "NOC", "Elimination#","@" . $section['meta']['fields']['gold'] . "'s#","@" . $section['meta']['fields']['xnine'] . "'s#");
+			$arrTitles=array("Rank","Target#", "Name", "NOC", "Elimination#","@" . $section['meta']['fields']['gold'] . "'s#","@" . $section['meta']['fields']['xnine'] . "'s#");
 			$arrSizes=array(15,15,60,20,array(15,5),10,10);
 			if($section['meta']['running'])
 				$arrTitles[] = "No. of\nArrows#";

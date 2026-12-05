@@ -147,7 +147,7 @@ if (safe_num_rows($RsTour)==1) {
 <form name="Frm" method="POST" action="">
 <table class="Tabella">
 <tr>
-<td class="Title" width="5%"><?php echo get_text('Went2Home', 'Tournament') ?></td>
+<td class="Title" width="5%"><?php echo get_text('IrmStatus', 'Tournament') ?></td>
 <td class="Title" width="5%"><?php print get_text('Target');?></td>
 <td class="Title" width="5%"><?php print get_text('Code','Tournament');?></td>
 <td class="Title" width="15%"><?php print get_text('Archer');?></td>

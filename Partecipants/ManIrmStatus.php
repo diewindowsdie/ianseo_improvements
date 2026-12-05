@@ -13,7 +13,7 @@ require_once('Common/Lib/CommonLib.php');
 $IrmSelector='<select onchange="setIRM(this)">';
 $q=safe_r_sql("select * from IrmTypes order by IrmId");
 while($r=safe_fetch($q)) {
-    $IrmSelector.='<option value="'.$r->IrmId.'">'.$r->IrmType.($r->IrmType ? ' - '.get_text('IRM-'.$r->IrmId, 'Tournament') : '').'</option>';
+    $IrmSelector.='<option value="'.$r->IrmId.'">'.$r->IrmType.($r->IrmType ? ' - ' : '') . get_text('IRM-'.$r->IrmId, 'Tournament') .'</option>';
 }
 $IrmSelector.='</select>';
 

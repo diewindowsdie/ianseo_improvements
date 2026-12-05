@@ -279,7 +279,7 @@ function checkFullACL($feature, $subFeature, $level, $redirect=true, $TourId=0, 
                 } else if ($level == AclNoAccess) {
                     return AclNoAccess;
                 } else {
-                    if(is_null($redirect)) {
+                    if(empty($redirect)) {
                         return AclNoAccess;
                     } else {
                         if ($redirect) {

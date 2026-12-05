@@ -64,7 +64,11 @@ if (isset($_REQUEST['Command'])) {
                 } else {
                     $RowId=0;
                     if(empty($_REQUEST['d_ToIocCode'])) $_REQUEST['d_ToIocCode']='';
-                    $ToTypeSubRule = (empty($_REQUEST['d_SubRule']) || empty($SetTypes[$_REQUEST['d_Rule']]['rules'][$_REQUEST['d_ToType']][$_REQUEST['d_SubRule']-1]) ? '' : $SetTypes[$_REQUEST['d_Rule']]['rules'][$_REQUEST['d_ToType']][$_REQUEST['d_SubRule']-1]);
+                    if(empty($_REQUEST['d_SubRule']) OR is_numeric($_REQUEST['d_SubRule'])) {
+                        $ToTypeSubRule = (empty($_REQUEST['d_SubRule']) || empty($SetTypes[$_REQUEST['d_Rule']]['rules'][$_REQUEST['d_ToType']][$_REQUEST['d_SubRule'] - 1]) ? '' : $SetTypes[$_REQUEST['d_Rule']]['rules'][$_REQUEST['d_ToType']][$_REQUEST['d_SubRule'] - 1]);
+                    } else {
+                        $ToTypeSubRule = $_REQUEST['d_SubRule'];
+                    }
                     $DoChanges=isset($_REQUEST['TourReset']);
 
                     // check rules of the tournament
@@ -318,6 +322,9 @@ $JS_SCRIPT[] = phpVars2js([
         'ToTypes' => SubruleEncode($SetTypes),
         'isNew' => isset($_REQUEST['New']),
         'IskResetAlert' => get_text('IskResetAlert','Api'),
+        'ToLessThanFrom'=>get_text('ToLessThanFrom','Tournament'),
+        'FromDateInFuture'=>get_text('FromDateInFuture','Tournament'),
+        'ToDateMisMatch'=>get_text('ToDateMisMatch','Tournament'),
     ]);
 $JS_SCRIPT[] = '<script type="text/javascript" src="Fun_Index.js"></script>';
 $JS_SCRIPT[] = '<style>.TextInput {width:40rem;box-sizing: border-box;}</style>';
@@ -425,7 +432,7 @@ if (!isset($_REQUEST['New'])) {
 				if(count($SetTypes)>1)
 					echo '<option value="">--> '.get_text('Setup-Select','Install').' <--</option>';
 				foreach($SetTypes as $key => $val) {
-                    echo '<option value="' . $key . '"' . (((!is_null($MyRow) and $key == $MyRow->ToLocRule) or (is_null($MyRow) and !empty($_REQUEST['d_Rule']) and $key == $_REQUEST['d_Rule'])) ? ' selected' : '') . '>' . $val['descr'] . '</option>';
+                    echo '<option value="' . $key . '"' . (((!is_null($MyRow) and $key == str_replace('FITA','default',$MyRow->ToLocRule)) or (is_null($MyRow) and !empty($_REQUEST['d_Rule']) and $key == $_REQUEST['d_Rule'])) ? ' selected' : '') . '>' . $val['descr'] . '</option>';
                 }
 			?>
 		</select>
@@ -446,7 +453,7 @@ if(isset($_REQUEST['New'])) {
         }
     }
 } else {
-	foreach($SetTypes[$MyRow->ToLocRule]['types'] as $k=>$v) {
+	foreach($SetTypes[str_replace('FITA','default',$MyRow->ToLocRule)]['types'] as $k=>$v) {
 		echo '<option value="'.$k.'"'.($k==$MyRow->ToType?' selected':'').'>'.$v.'</option>';
 	}
 }
@@ -456,7 +463,7 @@ if(isset($_REQUEST['New'])) {
 </td>
 </tr>
 
-<tr id="rowSubRule"<?php echo (isset($_REQUEST['New']) || !empty($SetTypes[$MyRow->ToLocRule]['rules'][$MyRow->ToType]) ? '' : ' style="display:none"'); ?>>
+<tr id="rowSubRule"<?php echo (isset($_REQUEST['New']) || !empty($SetTypes[str_replace('FITA','default',$MyRow->ToLocRule)]['rules'][$MyRow->ToType]) ? '' : ' style="display:none"'); ?>>
 	<th class="TitleLeft w-15"><?php echo get_text('LocalSubRule','Tournament'); ?></th>
 	<td><select name="d_SubRule" id="d_SubRule">
 <?php
@@ -467,11 +474,16 @@ if(isset($_REQUEST['New']) and !empty($_REQUEST['d_Rule']) and !empty($_REQUEST[
         echo '<option value="'.($k+1).'"'.(($k+1)==$_REQUEST['d_SubRule'] ? ' selected' : '').'>'.get_text($v,'Install').'</option>';
     }
 
-} else if(!isset($_REQUEST['New']) and !empty($SetTypes[$MyRow->ToLocRule]['rules'][$MyRow->ToType])) {
+} else if(!isset($_REQUEST['New']) and !empty($SetTypes[str_replace('FITA','default',$MyRow->ToLocRule)]['rules'][$MyRow->ToType])) {
 	echo '<option value="">--</option>';
-	foreach($SetTypes[$MyRow->ToLocRule]['rules'][$MyRow->ToType] as $k => $v) {
+    $tmpFound=false;
+	foreach($SetTypes[str_replace('FITA','default',$MyRow->ToLocRule)]['rules'][$MyRow->ToType] as $k => $v) {
 		echo '<option value="'.($k+1).'"'.($v==$MyRow->ToTypeSubRule?' selected':'').'>'.get_text($v,'Install').'</option>';
+        $tmpFound = ($tmpFound or ($v==$MyRow->ToTypeSubRule));
 	}
+    if(!$tmpFound and !empty($MyRow->ToTypeSubRule)) {
+        echo '<option value="'.($MyRow->ToTypeSubRule).'" selected>'.($MyRow->ToTypeSubRule).'</option>';
+    }
 }
 
 ?>
@@ -603,14 +615,14 @@ $tmpToMonth.= '</select>';
 $ToFromLen=max(strlen(get_text('From','Tournament')), strlen(get_text('To','Tournament')));
 echo get_text('From','Tournament')
 	. str_repeat('&nbsp;', 1 + ($ToFromLen - strlen(get_text('From','Tournament')))*2)
-	. '<input ' . ($Arr_Values2Check_Index['x_ToWhenFrom']['Error'] ? ' class="error"' : '') . ' type="text" name="xx_ToWhenFromYear" size="4" maxlength="4" value="' . $FromYear . '">'
+	. '<input ' . ($Arr_Values2Check_Index['x_ToWhenFrom']['Error'] ? ' class="error"' : '') . ' type="text" name="xx_ToWhenFromYear" id="xx_ToWhenFromYear" size="4" maxlength="4" value="' . $FromYear . '" onchange="checkYear('.(date('Y')+(isProduction() ? 2 : 99)).')">'
 	. '&nbsp;-&nbsp;'.$tmpFromMonth
 	. '&nbsp;-&nbsp;'.$tmpFromDay
 	. '&nbsp;(yyyy-mm-dd)';
 echo '<br><br>';
 echo get_text('To','Tournament')
 	. str_repeat('&nbsp;', 1 + ($ToFromLen - strlen(get_text('To','Tournament')))*2)
-	. '<input ' . ($Arr_Values2Check_Index['x_ToWhenTo']['Error'] ? ' class="error"' : '') . ' type="text" name="xx_ToWhenToYear" size="4" maxlength="4" value="' . $ToYear . '">'
+	. '<input ' . ($Arr_Values2Check_Index['x_ToWhenTo']['Error'] ? ' class="error"' : '') . ' type="text" name="xx_ToWhenToYear" id="xx_ToWhenToYear" size="4" maxlength="4" value="' . $ToYear . '" onchange="checkYear('.(date('Y')+(isProduction() ? 2 : 99)).')">'
 	. '&nbsp;-&nbsp;'.$tmpToMonth
 	. '&nbsp;-&nbsp;'.$tmpToDay
 	. '&nbsp;(yyyy-mm-dd)';
@@ -741,7 +753,7 @@ echo '<select name="xx_ToUseHHT">
                         print "checked=\"checked\"";
                     }
                 } ?>/>
-                <label for="internationalProtocol">Протокол международного формата (скрыть подписи ГСК, список судей, отчества спортсменов)</label>
+                <label for="internationalProtocol">Протокол международного формата (скрыть подписи ГСК, список судей, отчества спортсменов и нормативы)</label>
             </td>
         </tr>
     <tr>

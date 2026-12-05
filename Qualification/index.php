@@ -29,8 +29,6 @@
 			'PostUpdateEnd'=>get_text('PostUpdateEnd'),
 			'RootDir'=>$CFG->ROOT_DIR.'Qualification/',
 			'MsgAreYouSure' => get_text('MsgAreYouSure'),
-			'MsgWent2Home' => get_text('Went2Home', 'Tournament'),
-			'MsgBackFromHome' => get_text('BackFromHome', 'Tournament'),
 			'MsgSetDSQ' => get_text('Set-DSQ', 'Tournament'),
             'MsgUnsetDSQ' => get_text('Unset-DSQ', 'Tournament'),
             'TxtIrmTitle' => get_text('IrmStatus', 'Tournament'),

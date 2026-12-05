@@ -174,6 +174,7 @@ if(count($EventCodes) != 0) {
                 }
                 safe_w_sql("UPDATE Finals SET FinAthlete='{$r->IndId}', FinDateTime='" . date('Y-m-d H:i:s') . "' WHERE FinEvent='{$r->IndEvent}' AND FinMatchNo={$r->GrMatchNo} AND FinTournament={$r->IndTournament}");
 				if(safe_w_affected_rows()) {
+                    runJack("BracketUpdate", $r->IndTournament, array("Event" => $r->IndEvent, "Team" => 0, "MatchNo" => $r->GrMatchNo, "TourId" => $r->IndTournament));
 					updateOdfTiming('S', $r->IndTournament, $r->IndEvent, 0, $r->GrMatchNo);
 				}
             }
@@ -189,7 +190,11 @@ if(count($EventCodes) != 0) {
                 move2NextPhase($firstPhase, $evCode, null);
             }
             // Calculate Final rank of the ones out of the grids
-            Obj_RankFactory::create('FinalInd', array('eventsC' => $tmpRecalcs))->calculate();
+            $absCalcObj = Obj_RankFactory::create('FinalInd', array('eventsC' => $tmpRecalcs));
+            $absCalcObj->calculate();
+            foreach($absCalcObj->getEventsChanged() as $e) {
+                runJack("FinRankUpdate", $_SESSION['TourId'], array("Event" => $e, "Team" => 0, "MatchNo" => 999, "TourId" => $_SESSION['TourId']));
+            }
         }
         foreach ($UnresolvedEvents as $evCode) {
             ResetShootoff($evCode, 0, 0);

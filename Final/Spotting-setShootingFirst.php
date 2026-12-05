@@ -31,7 +31,7 @@ foreach($_REQUEST['first'] as $Team => $Events) {
 			foreach($Ends as $End => $Start) {
 				$Sql1='';
 				$Sql2='';
-				$Params=getEventArrowsParams($Event, intval(log($Matchno, 2)), $Team);
+				$Params=getEventArrowsParams($Event, intval($Matchno ? log($Matchno, 2) : 0), $Team);
 				$TabIndex=100;
 				if($Matchno%2) {
 					$m=array($Matchno, $Matchno-1);

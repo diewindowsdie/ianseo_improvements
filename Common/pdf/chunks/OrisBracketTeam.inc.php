@@ -5,7 +5,7 @@ $ShowSchedule = (isset($PdfData->ShowSchedule) ? $PdfData->ShowSchedule : true);
 $ShowSetArrows= (isset($PdfData->ShowSetArrows) ? $PdfData->ShowSetArrows : true);
 
 $arrayTitles = array("1/12\nElimin. Round§","1/8\nElimin. Round§", "1/4\nElimin. Round§", "Semifinals§", "Finals§");
-$titArray = array("R. Round\nRank/Score§",'',"NOC","Name");
+$titArray = array("Seed/QR§",'',"NOC","Name");
 $misArray = array(array(7.5, 8.5), 9, 9,26);
 
 
@@ -80,6 +80,7 @@ foreach($PdfData->rankData['sections'] as $Event => $section) {
 			$Obj1->FSTarget = ($ShowTargetNo ? $Match['target'] : '');
 			$Obj1->ScheduledDate = ($ShowSchedule ? $Match['scheduledDate'] : '');
 			$Obj1->ScheduledTime = ($ShowSchedule ? $Match['scheduledTime'] : '');
+            $Obj1->hideSchedule = ($ShowSchedule ? ($Match['hideSchedule']??false) : true);
             $Obj1->Saved = ($Match['oppPosition'] and $Match['oppPosition']<=$section['meta']['numSaved']) ? $PdfData->rankData['meta']['saved'] : '';
 			$Obj1->Componenti = $Comp1;
 
@@ -115,6 +116,7 @@ foreach($PdfData->rankData['sections'] as $Event => $section) {
 			$Obj2->FSTarget = ($ShowTargetNo ? $Match['oppTarget'] : '');
 			$Obj2->ScheduledDate = ($ShowSchedule ? $Match['scheduledDate'] : '');
 			$Obj2->ScheduledTime = ($ShowSchedule ? $Match['scheduledTime'] : '');
+            $Obj2->hideSchedule = ($ShowSchedule ? ($Match['hideSchedule']??false) : true);
             $Obj2->Saved = ($Match['position'] and $Match['position']<=$section['meta']['numSaved']) ? $PdfData->rankData['meta']['saved'] : '';
 			$Obj2->Componenti = $Comp2;
 
@@ -194,12 +196,10 @@ foreach($PdfData->rankData['sections'] as $Event => $section) {
 				$Obj1->ScoreDetails.=' '.$Match['record'];
 			} elseif($Match['notes']) {
 				$Obj1->ScoreNotes.=' '.$Match['notes'];
-			} elseif($Match['tie']==2) {
-				$Obj1->Score='';
 			} elseif($RealScore1==0 and $RealScore2==0) {
 				$Obj1->Score='';
 				//$Obj1->ScoreDetails='';
-				if($Match['oppTie']!=2 and $Match['tie']!=2 and $Obj1->FSTarget) {
+				if(!($Match['hideSchedule']) and $Obj1->FSTarget) {
 					$Obj1->ScoreDetails='T# '.$Obj1->FSTarget;
 				}
 			}
@@ -208,12 +208,10 @@ foreach($PdfData->rankData['sections'] as $Event => $section) {
 				$Obj2->ScoreDetails.=' '.$Match['oppRecord'];
 			} elseif($Match['oppNotes']) {
 				$Obj2->ScoreNotes.=' '.$Match['oppNotes'];
-			} elseif($Match['oppTie']==2) {
-				$Obj2->Score='';
 			} elseif($RealScore1==0 and $RealScore2==0) {
 				$Obj2->Score='';
 				//$Obj2->ScoreDetails='';
-				if($Match['oppTie']!=2 and $Match['tie']!=2 and $Obj2->FSTarget) {
+				if(!($Match['hideSchedule']) and $Obj2->FSTarget) {
 					$Obj2->ScoreDetails='T# '.$Obj2->FSTarget;
 				}
 			}
@@ -275,8 +273,8 @@ foreach($PdfData->rankData['sections'] as $Event => $section) {
 				if($Obj1->FinRank and is_numeric($Obj1->FinRank)) {
 					if($Obj1->IrmText!='DQB') {
 						if($Obj1->FinRank<=4) {
-							if(empty($Finalists[$Event][$Obj1->FinRank][0])) {
-								$Finalists[$Event][$Obj1->FinRank][0]=$Obj1;
+							if(empty($Finalists[$Event][$Obj1->FinRank][$Obj1->Country])) {
+								$Finalists[$Event][$Obj1->FinRank][$Obj1->Country]=$Obj1;
 								$MaxFinalists[$Event]++;
 							}
 						} elseif($Obj1->FinRank<=8) {
@@ -291,8 +289,8 @@ foreach($PdfData->rankData['sections'] as $Event => $section) {
 				if($Obj2->FinRank and is_numeric($Obj2->FinRank)) {
 					if($Obj2->IrmText!='DQB') {
 						if($Obj2->FinRank<=4) {
-							if(empty($Finalists[$Event][$Obj2->FinRank][0])) {
-								$Finalists[$Event][$Obj2->FinRank][0]=$Obj2;
+							if(empty($Finalists[$Event][$Obj2->FinRank][$Obj2->Country])) {
+								$Finalists[$Event][$Obj2->FinRank][$Obj2->Country]=$Obj2;
 								$MaxFinalists[$Event]++;
 							}
 						} elseif($Obj2->FinRank<=8) {
@@ -314,11 +312,11 @@ foreach($PdfData->rankData['sections'] as $Event => $section) {
 				if($Obj1->FinRank==3)
 					$PdfData->Events[$Event]->Medals["Bronze"] = $Obj1->Team;
 				if($Obj2->FinRank==1)
-					$PdfData->Events[$Event]->Medals["Gold"] = $Obj2->Team;
+					$PdfData->Events[$Event]->Medals["Gold"] = ($PdfData->Events[$Event]->Medals["Gold"]!='-' ? $PdfData->Events[$Event]->Medals["Gold"]. ', ' :  '') . $Obj2->Team;
 				if($Obj2->FinRank==2)
-					$PdfData->Events[$Event]->Medals["Silver"] = $Obj2->Team;
+					$PdfData->Events[$Event]->Medals["Silver"] = ($PdfData->Events[$Event]->Medals["Silver"]!='-' ? $PdfData->Events[$Event]->Medals["Silver"]. ', ' : '') . $Obj2->Team;
 				if($Obj2->FinRank==3)
-					$PdfData->Events[$Event]->Medals["Bronze"] = $Obj2->Team;
+					$PdfData->Events[$Event]->Medals["Bronze"] = ($PdfData->Events[$Event]->Medals["Bronze"]!='-' ? $PdfData->Events[$Event]->Medals["Bronze"]. ', ' : '') . $Obj2->Team;
 			}
 		}
 		$FirstPhase=false;

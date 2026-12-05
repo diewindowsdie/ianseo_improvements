@@ -141,6 +141,7 @@ $IncludeJquery=true;
 			<a href="PrnCategory.php" class="Link" target="PrintOut">
 			<img src="../Common/Images/pdf.gif" alt="<?php print get_text('StartlistCategory','Tournament');?>" border="0"><br><?php print get_text('StartlistCategory','Tournament');?></a>
 			<br/><a href="PrnCategory.php?SinglePage=1" class="Link" target="PrintOut"><?php print get_text('StartlistEachCategory','Tournament');?></a>
+            <br/><a href="PrnCategory.php?SinglePage=1&IncludeNonAthletes=1" class="Link" target="PrintOut"><?php print get_text('StartlistEachCategoryAll','Tournament');?></a>
 			<br/><a href="PrnCategory.php?tf=1" class="Link" target="PrintOut">+ <?php print get_text('TargetType');?></a>
 		</td>
 		<?php foreach ($sessions as $s) { ?>
@@ -149,6 +150,7 @@ $IncludeJquery=true;
 					<img src="../Common/Images/pdf_small.gif" alt="<?php print get_text('StartlistCategory','Tournament');?>" border="0"><br>
 					<?php print $s->Descr;?>
 				</a>
+                <br/><a href="PrnCategory.php?Session=<?php print $s->SesOrder;?>&IncludeNonAthletes=1" class="Link" target="PrintOut"><?php print get_text('StartlistEachCategoryAll','Tournament');?></a>
 				<br/><a href="PrnCategory.php?Session=<?php print $s->SesOrder;?>&tf=1" class="Link" target="PrintOut">+ <?php print get_text('TargetType');?></a>
                 <br/><a href="OrisTeamList.php?Session=<?php print $s->SesOrder;?>" class="Link" target="ORISPrintOut"><?php print get_text('StdORIS','Tournament');?></a>
 			</td>
@@ -220,10 +222,14 @@ $IncludeJquery=true;
 			</a>
 		</td>
 		<td class="Center" width="20%">
-			<div style="float:right"><select id="TeamEvents[]" multiple="multiple" size="8"><?php
+			<div style="float:right"><select id="TeamEvents" multiple="multiple" size="8"><?php
 			$q=safe_r_sql("select * from Events where EvTeamEvent=0 and EvTournament={$_SESSION['TourId']} order by EvProgr");
 			while($r=safe_fetch($q)) {
-				echo '<option value="'.$r->EvCode.'">'.$r->EvEventName.'</option>';
+				echo '<option value="0'.$r->EvCode.'">I: '.$r->EvEventName.'</option>';
+			}
+			$q=safe_r_sql("select * from Events where EvTeamEvent=1 and EvTournament={$_SESSION['TourId']} order by EvProgr");
+			while($r=safe_fetch($q)) {
+				echo '<option value="1'.$r->EvCode.'">T: '.$r->EvEventName.'</option>';
 			}
 			?></select></div>
 			<a href="OrisTeamList.php" class="Link" target="ORISPrintOut" onclick="CheckOrisTeam(this)">

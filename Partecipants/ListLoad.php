@@ -96,7 +96,35 @@ if($DataSource) {
 		foreach(explode("\t", stripslashes($Value)) as $k=>$v) $tmpString[$k]=trim($v);
 
 		if(preg_match('/^##([a-z0-9-]+)##$/i',$tmpString[0])) {
-			if($tmpString[0]== "##NOC##") {
+            if($tmpString[0]== "##RUN-ARCHERY-EVENTS##") {
+                if(count($tmpString)!=3) {
+                    $ImportResult['Refused'][]='<tr class="error"><td>Row ' . $Line  . ' incorrect, wrong number of fields<br/>Row not imported</td><td>'.implode('</td><td>', $tmpString)."</td></tr>";
+                    continue;
+                }
+
+                require_once('RunArchery/Lib.php');
+
+                // check the event laps number
+                if(empty($EventLaps)) {
+                    $EventLaps=array();
+                    $q=safe_r_sql("select EvCode, EvFinEnds from Events where EvTournament={$_SESSION['TourId']} and EvTeamEvent=0");
+                    while($r=safe_fetch($q)) {
+                        $EventLaps[$r->EvCode]=$r->EvFinEnds;
+                    }
+                }
+                // gets the EnIds of the archer with that EnCode
+                $q=safe_r_SQL("select EnId from Entries where EnCode=".StrSafe_DB($tmpString[1])." and EnTournament={$_SESSION['TourId']}");
+                if(safe_num_rows($q)) {
+                    while($r=safe_fetch($q)) {
+                        insertRunParticipant(0, $tmpString[2], $r->EnId, $EventLaps[$tmpString[2]]??'');
+                        $ImportResult['Inserted'][]='<tr><td>Inserted/updated</td><td>'.$tmpString[1].'</td><td>'.$tmpString[2].'</td></tr>';
+                        $ImportResult['Imported']++;
+                    }
+                } else {
+                    $ImportResult['Refused'][]='<tr class="error"><td>Row ' . $Line  . ' incorrect, Invalid Entry Code<br/>Row not imported</td><td>'.implode('</td><td>', $tmpString)."</td></tr>";
+                    continue;
+                }
+            } elseif($tmpString[0]== "##NOC##") {
 				if(count($tmpString)!=3) {
 					$ImportResult['Refused'][]='<tr class="error"><td>Row ' . $Line  . ' incorrect, wrong number of fields<br/>Row not imported</td><td>'.implode('</td><td>', $tmpString)."</td></tr>";
 					continue;
@@ -576,7 +604,7 @@ if($DataSource) {
                     INNER JOIN Tournament on ToId=EnTournament
                     LEFT JOIN DistanceInformation on DiTournament=EnTournament and QuSession=DiSession and DiDistance={$Dist} and DiType='Q'
                     LEFT JOIN TargetFaces ON TfTournament=EnTournament and EnTargetFace=TfId
-                    WHERE EnCode={$tmpString[1]} AND EnTournament={$_SESSION['TourId']}";
+                    WHERE EnCode='{$tmpString[1]}' AND EnTournament={$_SESSION['TourId']}";
                 $q=safe_r_sql($Sql);
                 if($r=safe_fetch($q)) {
                     $doRecalcQualRank[]=($r->EnDivision.'|'.$r->EnClass.'|'.$Dist);
@@ -1108,7 +1136,24 @@ if($DataSource) {
                 }
             }
         }
+        MakeIndAbs();
+        MakeTeamsAbs();
         $Rows=GetRows();
+    }
+
+    // updates the Athlete status in Entries
+    $Now=date('Y-m-d H:i:s');
+    safe_w_sql("update Entries left join Divisions on EnDivision=DivId and EnTournament=DivTournament left join Classes on EnClass=ClId and EnTournament=ClTournament
+			set
+			EnTimestamp=if(EnAthlete=if(DivAthlete is null,0,if(ClAthlete is null,0,DivAthlete and ClAthlete)), EnTimestamp, '$Now'),
+			EnAthlete=if(DivAthlete is null,0,if(ClAthlete is null,0,DivAthlete and ClAthlete))
+			where EnTournament={$_SESSION['TourId']}");
+
+    $q=safe_r_sql("select EnId, EnAthlete from Entries where EnTimestamp='$Now'");
+    while($r=safe_fetch($q)) {
+        if($Where=GetAccBoothEnWhere($r->EnId, true, true)) {
+            LogAccBoothQuerry("update Entries set EnAthlete='$r->EnAthlete', EnTimestamp='$Now' where $Where");
+        }
     }
 
     if(count($doRecalcQualRank)) {
@@ -1135,32 +1180,38 @@ if($DataSource) {
         Obj_RankFactory::create('DivClass',array('tournament' => $_SESSION['TourId'], 'events'=>$evDivCl,'dist'=>$Dist))->calculate();
         Obj_RankFactory::create('DivClass',array('tournament' => $_SESSION['TourId'], 'events'=>$evDivCl,'dist'=>0))->calculate();
         if(count($evAbsI)) {
-            Obj_RankFactory::create('Abs',array('tournament' => $_SESSION['TourId'], 'events'=>$evDivCl,'dist'=>$Dist))->calculate();
-            Obj_RankFactory::create('Abs',array('tournament' => $_SESSION['TourId'], 'events'=>$evDivCl,'dist'=>0))->calculate();
+            foreach ($evAbsI as $AbsI) {
+                runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $AbsI, "Team" => 0, "TourId" => $_SESSION['TourId']));
+            }
+            $absCalcObj = Obj_RankFactory::create('Abs', array('events' => $evAbsI, 'dist' => 0));
+            if ($absCalcObj->calculate()) {
+                foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                    if(!ResetShootoff($e,0,0)) {
+                        $Errore=1;
+                    }
+                    for ($j = 1; $j <= 2; ++$j) {
+                        ResetElimRows($e, $j);
+                    }
+                }
+            }
         }
         if(count($evAbsT)) {
-            MakeTeamsAbs();
+            $absCalcObj = Obj_RankFactory::create('AbsTeam', array('events' => $evAbsT));
+            if ($absCalcObj->calculate()) {
+                foreach ($absCalcObj->getEventsRankChanged() as $e) {
+                    if(!ResetShootoff($e,1,0)) {
+                        $Errore=1;
+                    }
+                }
+                foreach ($absCalcObj->getEventsChanged() as $eventAbs) {
+                    runJack("QRRankUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "Team" => 1, "TourId" => $_SESSION['TourId']));
+                }
+                foreach ($absCalcObj->getEventsTeamMemberChanged() as $eventAbs) {
+                    runJack("QRTeamComponentUpdate", $_SESSION['TourId'], array("Event" => $eventAbs, "TourId" => $_SESSION['TourId']));
+                }
+            }
         }
     }
-
-	// updates the Athlete status in Entries
-	$Now=date('Y-m-d H:i:s');
-	safe_w_sql("update Entries left join Divisions on EnDivision=DivId and EnTournament=DivTournament left join Classes on EnClass=ClId and EnTournament=ClTournament
-			set
-			EnTimestamp=if(EnAthlete=if(DivAthlete is null,0,if(ClAthlete is null,0,DivAthlete and ClAthlete)), EnTimestamp, '$Now'),
-			EnAthlete=if(DivAthlete is null,0,if(ClAthlete is null,0,DivAthlete and ClAthlete))
-			where EnTournament={$_SESSION['TourId']}");
-
-	$q=safe_r_sql("select EnId, EnAthlete from Entries where EnTimestamp='$Now'");
-	while($r=safe_fetch($q)) {
-		if($Where=GetAccBoothEnWhere($r->EnId, true, true)) {
-			LogAccBoothQuerry("update Entries set EnAthlete='$r->EnAthlete', EnTimestamp='$Now' where $Where");
-		}
-	}
-	//	// deletes the qualifications entry for non athletes
-	//	safe_w_sql("delete from Qualifications where QuId in (select EnId from Entries where EnAthlete!='1' and EnTournament={$_SESSION['TourId']})");
-
-	MakeIndAbs();
 }
 
 $PAGE_TITLE=get_text('ListLoad','Tournament');

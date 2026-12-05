@@ -751,10 +751,12 @@ while ($MyRow=safe_fetch($Rs)) {
                         $pdf->SetFillColor($R, $G, $B);
                         $Fill=true;
                         //}
-                        if(IsDarkBackground(array($R, $G, $B))) {
-                            $WhiteText=true;
-                        } else {
-                            $BlackText=true;
+                        if(empty($Element->Options['Col'])) {
+                            if (IsDarkBackground(array($R, $G, $B))) {
+                                $WhiteText = true;
+                            } else {
+                                $BlackText = true;
+                            }
                         }
                     } elseif($Element->Options and $Element->Options['BackCol']) {
                         $R=hexdec(substr($Element->Options['BackCol'], 1, 2));

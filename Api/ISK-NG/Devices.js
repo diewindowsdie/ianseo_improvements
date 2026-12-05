@@ -6,6 +6,7 @@ let selectedGroupsInfo = [];
 let toRefresh = 0;
 let toSelectRefresh = 0;
 let stopSelectRefresh = false;
+const compareVersions = (v1, v2) =>  v1.localeCompare(v2, undefined, { numeric: true, sensitivity: 'base' })
 
 $(function() {
     updateDevices();
@@ -81,7 +82,9 @@ function devicesRenderer(data) {
                         '</div>',
                         seqSelector,
                         $('<div class="mt-3" id="AssignedSequence_' + gElement.gId + '" curValue="'+AssignedSequenceId+'">'+AssignedSequence+'</div>')]));
-                    tmpRow.append('<td colspan="3"><div class="hidden" id="grpSeqDist_' + gElement.gId + '"></div></td>');
+                    tmpRow.append('<td colspan="3"><div class="hidden" id="grpSeqDist_' + gElement.gId + '"></div>' +
+                        '<div class="hidden" id="grpSeqTeam_' + gElement.gId + '"><span class="mx-1">'+txtViewTeamComponent+'</span></div>' +
+                        '</td>');
                     tmpRow.append('<td colspan="3" class="Center">' +
                         '<input class="iskButton" type="button" value="' + msgCmdSend + '" onClick="saveSequence(\'' + gElement.gId + '\', true);">' +
                         '<input class="iskButton" type="button" value="' + msgCmdCancel + '" onClick="saveSequence(\'' + gElement.gId + '\', false);">' +
@@ -154,7 +157,7 @@ function devicesRenderer(data) {
                 }
                 //App Info
                 tmpRow.append('<td id="devApp_' + this.tDevice + '">' + this.tApp + '</td>');
-                tmpRow.append('<td id="devAppVersion_' + this.tDevice + '"' + (this.tAppVersion < (this.tAppScoring ? reqAppVersion : reqGateVersion) ? ' class="versionTooLow"' : '') + '>' + this.tAppVersion + '</td>');
+                tmpRow.append('<td id="devAppVersion_' + this.tDevice + '"' + ((compareVersions(this.tAppVersion, (this.tAppScoring ? reqAppVersion : reqGateVersion)) < 0) ? ' class="versionTooLow"' : '') + '>' + this.tAppVersion + '</td>');
                 //Device IDs
                 tmpRow.append('<td class="txtFixW Right" id="devCode_' + this.tDevice + '">' + this.tCode + '</td>');
                 tmpRow.append('<td class="txtFixW" id="devId_' + this.tDevice + '">' + this.tDevice + '</td>');
@@ -324,6 +327,9 @@ function saveSequence(group, doSet) {
                 return;
             }
             $('#grpSeqDist_' + group).removeClass('MissingDistances');
+        }
+        if(!$('#grpSeqTeam_' + group).hasClass('hidden')) {
+            form.sendTeamComponents = $('#grpSeqTeam_' + group +' input:checked').length;
         }
         $.get('Devices-action.php', form, (data) => {
             if (!data.error) {
@@ -547,6 +553,7 @@ function manageDistances(gId) {
     const selectedIndex = scheduleIndex.indexOf($('#grpSeq_'+gId).val());
     let distances='';
     let hide=true;
+    let hideTeam=true;
     if(selectedIndex !== -1) {
         if(scheduleOpts[selectedIndex].distances!=0) {
             hide=false;
@@ -559,9 +566,12 @@ function manageDistances(gId) {
                 }
                 distances+='<span class="mx-1"><input type="checkbox" value="'+i+'" '+(checked ? 'checked="checked"' : '')+'>'+i+'</span>';
             }
+        } else if(scheduleOpts[selectedIndex].key.substring(0,1)=='T') {
+            hideTeam=false;
         }
     }
     $('#grpSeqDist_'+gId).html(distances).toggleClass('hidden', hide);
+    $('#grpSeqTeam_'+gId).toggleClass('hidden', hideTeam);
 }
 
 /** Input/Output **/

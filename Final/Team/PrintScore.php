@@ -166,7 +166,7 @@ echo '<td class="Center w-50"><div class="Center">';
         echo '<input name="ScoreQrPersonal" type="checkbox" checked value="1" >&nbsp;' . get_text('UsePersonalDevices-Print','Api') . '<br>';
     }
     if(module_exists("ExtendedORIS")) {
-        echo '<input name="TeamComponents" type="checkbox" value="1">&nbsp;' . get_text('ViewTeamComponents', 'Tournament');
+        echo '<input name="TeamComponents" type="checkbox" checked value="1">&nbsp;' . get_text('ViewTeamComponents', 'Tournament');
     }
     echo '</td>';
     echo '</tr>';
@@ -287,7 +287,7 @@ echo '<td class="Center Top w-50"><div class="Center">';
 			$txt='<b>'. ($r->EvMatchMode?'<br/>'.get_text('MatchMode_1').':</b> ':'');
 
 			$tmp=array();
-			list($hasElim,$hasFin)=eventHasScoreTypes($r->EvCode,0);
+			list($hasElim,$hasFin)=eventHasScoreTypes($r->EvCode,1);
 			if ($hasElim){
 				$tmp[]=array(get_text('EliminationShort', 'Tournament'),get_text('EventDetails', 'Tournament', array($r->EvElimEnds, $r->EvElimArrows, $r->EvElimSO)));
 			}

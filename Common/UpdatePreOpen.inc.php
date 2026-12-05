@@ -192,6 +192,17 @@ function UpdatePreOpen($TournamentID) {
         to_save_version($TournamentID, '2025-04-07 11:00:05');
     }
 
+    if($version<'2026-06-17 19:20:01') {
+        updateRemoveDNFnoRank_20260607($TournamentID);
+        to_save_version($TournamentID, '2026-06-17 19:20:01');
+    }
+
+    if($version<'2026-10-26 09:30:00') {
+        updateTargetShape_20261026($TournamentID);
+        updateTeamEligible_20261026($TournamentID);
+        to_save_version($TournamentID, '2026-10-26 09:30:00');
+    }
+
     to_save_version($TournamentID, $DbVersion);
 }
 

@@ -249,7 +249,9 @@ if(empty($_REQUEST['btnDelOnline'])) {
 
     // Robin, Team
     if(!empty($_REQUEST['RobinTeam'])) {
-        $RET->IR=new StdClass();
+        if(!$RET->IR) {
+            $RET->IR = new StdClass();
+        }
         foreach($_REQUEST['RobinTeam'] as $Event) {
             $RET->IR->{$Event}=getRobin(['team'=>substr($Event,1,1), 'events'=>[substr($Event,2)], 'includeTeamRank' => ($_SESSION['TourLocSubRule']=='SetFRD12023' or $_SESSION['TourLocSubRule']=='SetFRD12026')],$ORIS,1,1);
         }
@@ -391,14 +393,19 @@ if($stream===false) {
 	$StreamAnswer=stream_get_contents($stream);
 	$JSON['debug']=$StreamAnswer;
 	if($Decoded=@json_decode($StreamAnswer, true)) {
+        unset($JSON['debug']);
 		// all good... hopefully
 		if($Decoded['error']==0) {
-			$_SESSION['OnlineFiles']=$Decoded['files'];
-			$_SESSION['OnlineUrls']=$Decoded['urls'];
-			$JSON['files']=$Decoded['files'];
-			$JSON['urls']=$Decoded['urls'];
             $JSON['error']=0;
-			$JSON['msg']= '<span style="color:green">' . get_text('ERR_OK', 'Tournament') . '</span>' . '<br>' . date('H:i:s e');
+            if(isset($_REQUEST['NoVerbose'])) {
+                unset($JSON['msg']);
+            } else {
+                $_SESSION['OnlineFiles'] = $Decoded['files'];
+                $_SESSION['OnlineUrls'] = $Decoded['urls'];
+                $JSON['files'] = $Decoded['files'];
+                $JSON['urls'] = $Decoded['urls'];
+                $JSON['msg'] = '<span style="color:green">' . get_text('ERR_OK', 'Tournament') . '</span>' . '<br>' . date('H:i:s e');
+            }
 		} else {
 			$JSON['msg']=$Decoded['msg'];
 		}

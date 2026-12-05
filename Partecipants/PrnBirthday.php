@@ -14,7 +14,7 @@ $Select = "SELECT
 	FROM Entries
 	INNER JOIN Qualifications ON EnId=QuId
 	INNER JOIN Countries on EnCountry=CoId
-	INNER JOIN Session ON SesTournament=EnTournament AND QuSession=SesOrder AND SesType='Q'
+	LEFT JOIN Session ON SesTournament=EnTournament AND QuSession=SesOrder AND SesType='Q'
 	WHERE EnTournament=" . StrSafe_DB($_SESSION['TourId']) . "
 	AND DATE_FORMAT(EnDob,'%m%d') BETWEEN DATE_FORMAT(" . StrSafe_DB($_SESSION['TourRealWhenFrom']) . ",'%m%d') AND DATE_FORMAT(" . StrSafe_DB($_SESSION['TourRealWhenTo']) . ",'%m%d')
 	ORDER BY  DATE_FORMAT(EnDob,'%m%d') ASC, EnName, EnFirstName";

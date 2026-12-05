@@ -91,8 +91,8 @@ else{
                 CreateClass($TourId, $i++, 14, 14, 1, 'U15W', 'U21W,U18W,U16W,U15W,W', 'Female U15');
                 CreateClass($TourId, $i++, 12, 13, -1, 'U14O', 'U21O,U18O,U16O,U15O,U14O,O', 'Open U14');
                 CreateClass($TourId, $i++, 12, 13, 1, 'U14W', 'U21W,U18W,U16W,U15W,U14W,W', 'Female U14');
-                CreateClass($TourId, $i++, 1, 12, -1, 'U12O', 'U21O,U18O,U16O,U15O,U14O,U12O,O', 'Open U12');
-                CreateClass($TourId, $i++, 1, 12, 1, 'U12W', 'U21W,U18W,U16W,U15W,U14W,U12W,W', 'Female U12');
+                CreateClass($TourId, $i++, 1, 11, -1, 'U12O', 'U21O,U18O,U16O,U15O,U14O,U12O,O', 'Open U12');
+                CreateClass($TourId, $i++, 1, 11, 1, 'U12W', 'U21W,U18W,U16W,U15W,U14W,U12W,W', 'Female U12');
                 CreateClass($TourId, $i++, 50, 110, -1, '50O', '50O,O', '50+ Open');
                 CreateClass($TourId, $i++, 50, 110, 1, '50W', '50W,W', '50+ Female');
                 break;
@@ -118,8 +118,8 @@ else{
                         CreateClass($TourId, $i++, 14, 14, 1, 'U15W', 'U15W', 'Female U15');
                         CreateClass($TourId, $i++, 12, 13, -1, 'U14O', 'U14O', 'Open U14');
                         CreateClass($TourId, $i++, 12, 13, 1, 'U14W', 'U14W', 'Female U14');
-                        CreateClass($TourId, $i++, 1, 12, -1, 'U12O', 'U12O', 'Open U12');
-                        CreateClass($TourId, $i++, 1, 12, 1, 'U12W', 'U12W', 'Female U12');
+                        CreateClass($TourId, $i++, 1, 11, -1, 'U12O', 'U12O', 'Open U12');
+                        CreateClass($TourId, $i++, 1, 11, 1, 'U12W', 'U12W', 'Female U12');
                         break;
                     case 'SetUK_Metric':
                         CreateClass($TourId, $i++, 21, 49, -1, 'O', 'O', 'Open');
@@ -134,8 +134,8 @@ else{
                         CreateClass($TourId, $i++, 14, 14, 1, 'U15W', 'U21W,U18W,U16W,U15W,W', 'Female U15');
                         CreateClass($TourId, $i++, 12, 13, -1, 'U14O', 'U21O,U18O,U16O,U15O,U14O,O', 'Open U14');
                         CreateClass($TourId, $i++, 12, 13, 1, 'U14W', 'U21W,U18W,U16W,U15W,U14W,W', 'Female U14');
-                        CreateClass($TourId, $i++, 1, 12, -1, 'U12O', 'U21O,U18O,U16O,U15O,U14O,U12O,O', 'Open U12');
-                        CreateClass($TourId, $i++, 1, 12, 1, 'U12W', 'U21W,U18W,U16W,U15W,U14W,U12W,W', 'Female U12');
+                        CreateClass($TourId, $i++, 1, 11, -1, 'U12O', 'U21O,U18O,U16O,U15O,U14O,U12O,O', 'Open U12');
+                        CreateClass($TourId, $i++, 1, 11, 1, 'U12W', 'U21W,U18W,U16W,U15W,U14W,U12W,W', 'Female U12');
                         CreateClass($TourId, $i++, 50, 110, -1, '50O', '50O,O', '50+ Open');
                         CreateClass($TourId, $i++, 50, 110, 1, '50W', '50W,W', '50+ Female');
                         break;
@@ -156,15 +156,19 @@ function CreateStandardEvents($TourId, $subRuleName, $Outdoor=true,$TourType) {
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'REO', 'Recurve Experienced Open', 1, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetC, 5, 3, 1, 5, 3, 1, 'CEO', 'Compound Experienced Open', $SetC, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'BEO', 'Barebow Experienced Open', 1, 240);
+            CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'LEO', 'Longbow Experienced Open', 1, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'REF', 'Recurve Experienced Female', 1, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetC, 5, 3, 1, 5, 3, 1, 'CEF', 'Compound Experienced Female', $SetC, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'BEF', 'Barebow Experienced Female', 1, 240);
+            CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'LEF', 'Longbow Experienced Female', 1, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'RNO', 'Recurve Novice Open', 1, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetC, 5, 3, 1, 5, 3, 1, 'CNO', 'Compound Novice Open', $SetC, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'BNO', 'Barebow Novice Open', 1, 240);
+            CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'LNO', 'Longbow Novice Open', 1, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'RNF', 'Recurve Novice Female', 1, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetC, 5, 3, 1, 5, 3, 1, 'CNF', 'Compound Novice Female', $SetC, 240);
             CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'BNF', 'Barebow Novice Female', 1, 240);
+            CreateEvent($TourId, $i++, 0, 0, 0, $TargetR, 5, 3, 1, 5, 3, 1, 'LEF', 'Longbow Novice Female', 1, 240);
         }else {
 
 

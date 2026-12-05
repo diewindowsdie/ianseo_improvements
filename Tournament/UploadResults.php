@@ -107,7 +107,7 @@ if(!$IsRunArchery) {
 
 		$QualCode='IQ' . $MyRow->EvCode;
 		// qualifications is for all...
-		$outputIndAbs .='<div style="display:flex;margin-bottom:0.5em;align-items:center;"><div><input type="checkbox" name="QualificationInd[]" value="'.$QualCode.'"></div><div>' . $MyRow->EvCode . '&nbsp;-&nbsp;' . $MyRow->EvEventName . '<br/>'.($MyRow->MinArrows==$MyRow->Arrows ? $MyRow->MinArrows : $MyRow->MinArrows.'-'.$MyRow->Arrows).' / '.substr($MyRow->LastUpdate,0,-3).'</div></div>';
+		$outputIndAbs .='<div style="display:flex;margin-bottom:0.5em;align-items:center;"><div><input type="checkbox" name="QualificationInd[]" value="'.$QualCode.'"></div><div>' . $MyRow->EvCode . '&nbsp;-&nbsp;' . $MyRow->EvEventName . '<br/>'.($MyRow->MinArrows==$MyRow->Arrows ? $MyRow->MinArrows : $MyRow->MinArrows.'-'.$MyRow->Arrows).' / '.substr($MyRow->LastUpdate??'',0,-3).'</div></div>';
 
 		// Field/3D eliminations and Pools...
 		switch($MyRow->EvElimType) {
@@ -145,12 +145,14 @@ if(!$IsRunArchery) {
 		}
 
 		// based on the SO status we build brackets and Final Ranks
+        $BraCode='IB' . $MyRow->EvCode;
+        $FinCode='IF' . $MyRow->EvCode;
 		if($MyRow->EvShootOff) {
-			$BraCode='IB' . $MyRow->EvCode;
-			$FinCode='IF' . $MyRow->EvCode;
 			$outputIndFin .='<input type="checkbox" name="FinalInd[]" value="'.$FinCode.'">' . $MyRow->EvCode . '&nbsp;-&nbsp;' . $MyRow->EvEventName . '<br/>';
 			$outputIndBra .='<input type="checkbox" name="BracketsInd[]" value="'.$BraCode.'">' . $MyRow->EvCode . '&nbsp;-&nbsp;' . $MyRow->EvEventName . '<br/>';
-		}
+		} else if ($MyRow->EvElimType==5) {
+            $outputIndFin .='<input type="checkbox" name="FinalInd[]" value="'.$FinCode.'">' . $MyRow->EvCode . '&nbsp;-&nbsp;' . $MyRow->EvEventName . '<br/>';
+        }
 	}
 
 	// select the ACTUAL Team Events
@@ -176,7 +178,7 @@ if(!$IsRunArchery) {
 		$FinCode='TF' . $MyRowEv->EvCode;
 		$BraCode='TB' . $MyRowEv->EvCode;
 
-		$outputTeamAbs .='<div style="display:flex;margin-bottom:0.5em;align-items:center;"><div><input type="checkbox" name="QualificationTeam[]" value="' . $QualCode . '"></div><div>' . $MyRowEv->EvCode . '&nbsp;-&nbsp;' . $MyRowEv->EvEventName . '<br/>'.$MyRowEv->MinArrows.($MyRowEv->MinArrows== $MyRowEv->Arrows ? '' : '-'.$MyRowEv->Arrows).' / '.substr($MyRowEv->LastUpdate,0,-3).'</div></div>';
+		$outputTeamAbs .='<div style="display:flex;margin-bottom:0.5em;align-items:center;"><div><input type="checkbox" name="QualificationTeam[]" value="' . $QualCode . '"></div><div>' . $MyRowEv->EvCode . '&nbsp;-&nbsp;' . $MyRowEv->EvEventName . '<br/>'.$MyRowEv->MinArrows.($MyRowEv->MinArrows== $MyRowEv->Arrows ? '' : '-'.$MyRowEv->Arrows).' / '.substr($MyRowEv->LastUpdate??'',0,-3).'</div></div>';
 
 		// Field/3D eliminations and Pools...
 		switch($MyRowEv->EvElimType) {
@@ -214,11 +216,12 @@ if(!$IsRunArchery) {
 		}
 
 		// solo chi ha la fase > 0 va avanti
-		if(!$MyRowEv->EvFinalFirstPhase or in_array($MyRowEv->EvCode, $_SESSION['MenuFinT'])) {
-			continue;
+		if($MyRowEv->EvFinalFirstPhase AND !in_array($MyRowEv->EvCode, $_SESSION['MenuFinT'])) {
+            $outputTeamBra .='<input type="checkbox" name="BracketsTeam[]" value="' . $BraCode . '">' . $MyRowEv->EvCode . '&nbsp;-&nbsp;' . $MyRowEv->EvEventName . '<br/>';
 		}
-		$outputTeamFin .='<input type="checkbox" name="FinalTeam[]" value="' . $FinCode . '">' . $MyRowEv->EvCode . '&nbsp;-&nbsp;' . $MyRowEv->EvEventName . '<br/>';
-		$outputTeamBra .='<input type="checkbox" name="BracketsTeam[]" value="' . $BraCode . '">' . $MyRowEv->EvCode . '&nbsp;-&nbsp;' . $MyRowEv->EvEventName . '<br/>';
+        if(($MyRowEv->EvFinalFirstPhase or $MyRowEv->EvElimType==5) AND !(in_array($MyRowEv->EvCode, $_SESSION['MenuFinT']) or in_array($MyRowEv->EvCode, $_SESSION['MenuRobin']))) {
+            $outputTeamFin .='<input type="checkbox" name="FinalTeam[]" value="' . $FinCode . '">' . $MyRowEv->EvCode . '&nbsp;-&nbsp;' . $MyRowEv->EvEventName . '<br/>';
+        }
 	}
 }
 

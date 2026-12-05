@@ -129,8 +129,11 @@ function deleteItem(obj) {
 }
 
 function reloadImage(id) {
-    var url= $(id).attr('src');
-    $(id).attr('src', url);
+    var tmp=new URL($(id)[0].currentSrc);
+    var params=tmp.searchParams;
+    var url=tmp.pathname;
+    params.set('time', Date.now())
+    $(id).attr('src', url+'?'+params.toString());
     // fetch(url, { cache: 'reload', mode: 'no-cors' })
     //     // .then((response) => {
     //     //     if (!response.ok) {

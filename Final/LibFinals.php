@@ -3,7 +3,10 @@
 function SetTargetDb($Key, $Value, $Type='AB', $Letter='') {
 	$ret=array();
 
-	list($Event, $Team, $Matchno)=explode('_',$Key);
+    $parts = explode('_', $Key);
+    $Matchno = array_pop($parts);
+    $Team    = array_pop($parts);
+    $Event   = implode('_', $parts);
 
 // cerco la fase del matchno
 	$Select = "SELECT GrPhase, EvFinalFirstPhase, EvFinalAthTarget & greatest(1, GrPhase*2) > 0 as Ath4Tgt, EvMatchMultipleMatches & greatest(1, GrPhase*2) > 0 as Match4Tgt, EvNumQualified

@@ -46,6 +46,7 @@ if($_GET) {
 			if($Match and (!IsBlocked(BIT_BLOCK_IND) or !IsBlocked(BIT_BLOCK_TEAM))) {
 				switch(strtoupper($C)) {
 					case 'EDIT':
+                    case 'COMPONENTS':
 						$GoBack=$_SERVER['SCRIPT_NAME'].go_get().'&return=1';
 
 						// edit the scorecard
@@ -53,7 +54,11 @@ if($_GET) {
 						$_REQUEST['d_Event']=$Match->event;
 						$_REQUEST['d_Match']=$Match->match1;
 						//require_once('Final/WriteScoreCard.php');
-						require_once('Final/Spotting.php');
+                        if(strtoupper($C)=='EDIT') {
+                            require_once('Final/Spotting.php');
+                        } else {
+                            require_once('Modules/ExtendedORIS/teamShooting.php');
+                        }
 						die();
 						break;
 					case strtoupper($_GET['B']):
@@ -104,7 +109,7 @@ echo '<div id="bcodeContainer" class="bcodeContainer"><div class="bcodeOp"><form
     }
     echo '</td><td class="Center"><select id="Session" name="T"  onchange="refreshForm(true)"><option value="0"></option>';
 
-    $q=safe_r_sql("Select distinct `FSTeamEvent`, CONCAT(date_format(FSScheduledDate, '%e %b '),date_format(FSScheduledTime, '%H:%i'), ' ', group_concat(distinct concat('--', `EvFinalFirstPhase`,'|',`GrPhase`, '-- ', `FsEvent`) separator ' + ')) AS `Description`, `EvElimType`, `FSScheduledDate`, `FSScheduledTime` 
+    $q=safe_r_sql("Select distinct `FSTeamEvent`, CONCAT(date_format(FSScheduledDate, '%e %b '),date_format(FSScheduledTime, '%H:%i'), ' - ', group_concat(distinct concat('--', `EvFinalFirstPhase`,'|',`GrPhase`, '-- ', `FsEvent`) separator ' + ')) AS `Description`, `EvElimType`, `FSScheduledDate`, `FSScheduledTime` 
         from `FinSchedule` 
         inner join `Grids` on `GrMatchNo`=`FsMatchNo` 
         inner join `Events` on `EvTournament`=`FSTournament` and `EvCode`=`FSEvent` and `EvTeamEvent`=`FSTeamEvent`
@@ -142,6 +147,66 @@ if($Match) {
     $TB2=ValutaArrowStringSO($Match->tiebreak2, $XChar, $XChar ? 'A' : null);
     $Closest1=($Match->tiebreak1!=strtoupper($Match->tiebreak1) or $Match->closest1);
     $Closest2=($Match->tiebreak2!=strtoupper($Match->tiebreak2) or $Match->closest2);
+    $errorTeamComponent = [false, false];
+    if($Match->teamEvent and module_exists('ExtendedORIS')) {
+        $archers1=json_decode($Match->archers1,true);
+        $archers2=json_decode($Match->archers2,true);
+        if(is_null($archers1) or is_null($archers2)) {
+            $errorTeamComponent = [is_null($archers1), is_null($archers2)];
+        } else {
+            for ($end = 0; $end < $Match->ends; $end++) {
+                $cntAth = array(array(), array());
+                for ($arrow = 0; $arrow < $Match->arrows; $arrow++) {
+                    if (strlen($Match->arrowString1) > $end * $Match->arrows + $arrow and $Match->arrowString1[$end * $Match->arrows + $arrow] != " ") {
+                        if (array_key_exists($end * $Match->arrows + $arrow, $archers1)) {
+                            $cntAth[0][$archers1[$end * $Match->arrows + $arrow]] = ($cntAth[0][$archers1[$end * $Match->arrows + $arrow]] ?? 0) + 1;
+                        } else {
+                            $errorTeamComponent[0] = true;
+                        }
+                    }
+                    if (strlen($Match->arrowString2) > $end * $Match->arrows + $arrow and $Match->arrowString2[$end * $Match->arrows + $arrow] != " ") {
+                        if (array_key_exists($end * $Match->arrows + $arrow, $archers2)) {
+                            $cntAth[1][$archers2[$end * $Match->arrows + $arrow]] = ($cntAth[1][$archers2[$end * $Match->arrows + $arrow]] ?? 0) + 1;
+                        } else {
+                            $errorTeamComponent[1] = true;
+                        }
+                    }
+                }
+                if (count($cntAth[0]) and max($cntAth[0]) != min($cntAth[0])) {
+                    $errorTeamComponent[0] = true;
+                }
+                if (count($cntAth[1]) and max($cntAth[1]) != min($cntAth[1])) {
+                    $errorTeamComponent[1] = true;
+                }
+            }
+            $endOffset = $Match->arrows * $Match->ends;
+            for ($end = 0; $end < strlen($Match->tiebreak1); $end = $end + $Match->so) {
+                $cntAth = array(array(), array());
+                for ($arrow = 0; $arrow < $Match->so; $arrow++) {
+                    if ($Match->tiebreak1[$end * $Match->so + $arrow] != " ") {
+                        if (array_key_exists($endOffset + $end * $Match->so + $arrow, $archers1)) {
+                            $cntAth[0][$archers1[$endOffset + $end * $Match->so + $arrow]] = ($cntAth[0][$archers1[$endOffset + $end * $Match->so + $arrow]] ?? 0) + 1;
+                        } else {
+                            $errorTeamComponent[0] = true;
+                        }
+                    }
+                    if ($Match->tiebreak2[$end * $Match->so + $arrow] != " ") {
+                        if (array_key_exists($endOffset + $end * $Match->so + $arrow, $archers2)) {
+                            $cntAth[1][$archers2[$endOffset + $end * $Match->so + $arrow]] = ($cntAth[1][$archers2[$endOffset + $end * $Match->so + $arrow]] ?? 0) + 1;
+                        } else {
+                            $errorTeamComponent[1] = true;
+                        }
+                    }
+                }
+                if (count($cntAth[0]) and max($cntAth[0]) != min($cntAth[0])) {
+                    $errorTeamComponent[0] = true;
+                }
+                if (count($cntAth[1]) and max($cntAth[1]) != min($cntAth[1])) {
+                    $errorTeamComponent[1] = true;
+                }
+            }
+        }
+    }
 
     if($Match->win1) {
         $Win1=' matchWinner';
@@ -158,7 +223,7 @@ if($Match) {
 
     // Opponent 1
     echo '<td colspan="2" class="'.$Win1.'">';
-    echo '<div class="matchHighlight"><div>'.$Match->name1.'</div></div>';
+    echo '<div class="matchHighlight"><div>'.$Match->name1.($Match->signed1 ? '<i class="fa-solid fa-signature ml-2"></i>':'').'</div></div>';
     echo '<div class="matchHighlight"><div>'.get_text('Score', 'Tournament').'</div><div class="Score"> '.$Score1.'</div></div>';
     if($Match->matchMode) {
         echo '<div class="matchHighlight"><div>'.get_text('SetPoints', 'Tournament').'</div>';
@@ -177,14 +242,16 @@ if($Match) {
     if($Closest1 or $Closest2) {
         echo '<div class="matchHighlight"><div>'.get_text('ClosestShort', 'Tournament').'</div><div class="Score">'.($Closest1 ? '<i class="fa fa-check-circle txtGreen"></i>' :'&nbsp;').'</div></div>';
     }
-
+    if($Match->teamEvent and module_exists('ExtendedORIS')) {
+        echo '<div class="matchHighlight"><div>'.get_text('TeamComponents').'</div><div class="Score'.($errorTeamComponent[0] ? ' warning':'').'">'.($errorTeamComponent[0] ? '<i class="fa fa-triangle-exclamation txtRed"></i>' : '<i class="fa fa-check txtGreen"></i>').'</div></div>';
+    }
     echo '</td>';
 
     echo '<td>&nbsp;</td>';
 
     // Opponent 2
     echo '<td colspan="2" class="'.$Win2.'">';
-    echo '<div class="matchHighlight"><div>'.$Match->name2.'</div></div>';
+    echo '<div class="matchHighlight"><div>'.$Match->name2.($Match->signed2 ? '<i class="fa-solid fa-signature ml-2"></i>':'').'</div></div>';
     echo '<div class="matchHighlight"><div>'.get_text('Score', 'Tournament').'</div><div class="Score"> '.$Score2.'</div></div>';
     if($Match->matchMode) {
         echo '<div class="matchHighlight"><div>'.get_text('SetPoints', 'Tournament').'</div>';
@@ -203,14 +270,24 @@ if($Match) {
     if($Closest1 or $Closest2) {
         echo '<div class="matchHighlight"><div>'.get_text('ClosestShort', 'Tournament').'</div><div class="Score">'.($Closest2 ? '<i class="fa fa-check-circle txtGreen"></i>' :'&nbsp;').'</div></div>';
     }
+    if($Match->teamEvent and module_exists('ExtendedORIS')) {
+        echo '<div class="matchHighlight"><div>'.get_text('TeamComponents').'</div><div class="Score'.($errorTeamComponent[1] ? ' warning':'').'">'.($errorTeamComponent[1] ? '<i class="fa fa-triangle-exclamation txtRed"></i>' : '<i class="fa fa-check txtGreen"></i>').'</div></div>';
+    }
+
     echo '</td>';
     echo '</tr>';
     echo '<tr>';
-    echo '<td colspan="2" class="Command Bold"><a href="'.go_get(array('C'=>$_REQUEST['B'])).'">' . get_text('ConfirmMatch', 'Tournament') . '</a></td>';
-    echo '<td>&nbsp;</td>';
-    echo '<td colspan="2" class="Command"><a href="'.go_get(array('C'=> 'EDIT')).'">' . get_text('ScorecardArrows', 'ISK-App') . '</a>';
-    echo '</td>';
+    echo '<td colspan="5" class="Command Bold"><div class="m-2 ScoreBig"><a href="'.go_get(array('C'=>$_REQUEST['B'])).'">' . get_text('ConfirmMatch', 'Tournament') . '</a></div></td>';
     echo '</tr>';
+    if($Match->teamEvent and module_exists('ExtendedORIS')) {
+        echo '<tr>';
+        echo '<td colspan="2" class="Command"><a href="'.go_get(array('C'=> 'COMPONENTS')).'">'.get_text('TeamShootingOrder', 'Tournament').'</a></td>';
+        echo '<td>&nbsp;</td>';
+        echo '<td colspan="2" class="Command"><a href="'.go_get(array('C'=> 'EDIT')).'">' . get_text('ScorecardArrows', 'ISK-App') . '</a></td>';
+        echo '</tr>';
+    } else {
+        echo '<tr><td colspan="5" class="Command"><a href="'.go_get(array('C'=> 'EDIT')).'">' . get_text('ScorecardArrows', 'ISK-App') . '</a></td></tr>';
+    }
     echo '</table></td></tr>';
 }
 
@@ -229,7 +306,10 @@ if($ShowMiss and !empty($_GET['T'])) {
         if($r->win1 or $r->win2) {
             $lnk.=' style="font-weight:bold;"';
         }
-        $tmpRow .= '<tr'.$lnk.'><td>'.ltrim($r->target1,'0').($r->target1!=$r->target2 ? '-'.ltrim($r->target2,'0') : '').'</td><td nowrap="nowrap">'.$r->familyName1.'</td><td nowrap="nowrap">'.$r->familyName2.'</td></tr>';
+        $tmpRow .= '<tr'.$lnk.'>
+            <td>'.ltrim($r->target1,'0').($r->target1!=$r->target2 ? '-'.ltrim($r->target2,'0') : '').(($r->signed1 AND $r->signed2)  ? '<i class="fa-solid fa-signature ml-2"></i>':'').'</td>
+            <td nowrap="nowrap">'.$r->familyName1.'</td>
+            <td nowrap="nowrap">'.$r->familyName2.'</td></tr>';
         $cnt++;
     }
     $Q=GetFinMatches_sql(" and fs1.FSScheduledDate='$FsDate' and fs1.FSScheduledTime='$FsTime' and tf1.TfConfirmed=0", 1, ' target1');
@@ -239,7 +319,7 @@ if($ShowMiss and !empty($_GET['T'])) {
         if($r->win1 or $r->win2) {
             $lnk.=' style="font-weight:bold;"';
         }
-        $tmpRow .= '<tr'.$lnk.'><td nowrap="nowrap">'.ltrim($r->target1,'0').($r->target1!=$r->target2 ? '-'.ltrim($r->target2,'0') : '').'</td><td nowrap="nowrap">'.$r->familyName1.'</td><td nowrap="nowrap">'.$r->familyName2.'</td></tr>';
+        $tmpRow .= '<tr'.$lnk.'><td nowrap="nowrap">'.ltrim($r->target1,'0').($r->target1!=$r->target2 ? '-'.ltrim($r->target2,'0') : '').(($r->signed1 AND $r->signed2)  ? '<i class="fa-solid fa-signature ml-2"></i>':'').'</td><td nowrap="nowrap">'.$r->familyName1.'</td><td nowrap="nowrap">'.$r->familyName2.'</td></tr>';
         $cnt++;
     }
 
@@ -265,6 +345,10 @@ function getScore($barcode, $strict=false) {
 	if($r= safe_fetch($rs)) {
         $obj = getEventArrowsParams($event, $r->phase ?? 0, $team);
         $r->winAt = $obj->winAt;
+        $r->arrows = $obj->arrows;
+        $r->ends = $obj->ends;
+        $r->so = $obj->so;
+        $r->MaxTeam = $obj->MaxTeam??0;
     }
 	return $r;
 }

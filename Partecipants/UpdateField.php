@@ -109,18 +109,18 @@
 					. $Campo . "=" . StrSafe_DB(stripslashes($Value)) . " "
 					. "WHERE " . $Arr_Tabelle[$Tabella][1] . "=" . StrSafe_DB($Chiave). " ";
 				$RsUp=safe_w_sql($Update);
-				//этот запрос не выполнится успешно никогда, потому что в таблице нет таких полей
-//				if(safe_w_affected_rows()) {
-//					switch($Campo) {
-//						case 'EnName':
-//						case 'EnFirstName':
-//						case 'CoName':
-//						case 'CoNameComplete':
-//							$str = "update Qualifications set QuBacknoPrinted=0 where " . $Arr_Tabelle[$Tabella][1] . "=" . StrSafe_DB($Chiave);
-//						safe_w_sql($str);
-//							break;
-//					}
-//				}
+				if(safe_w_affected_rows()) {
+					switch($Campo) {
+						case 'EnName':
+						case 'EnFirstName':
+						case 'EnMiddleName':
+						case 'CoName':
+						case 'CoNameComplete':
+							$str = "update Qualifications set QuBacknoPrinted=0 where " . $Arr_Tabelle[$Tabella][1] . "=" . StrSafe_DB($Chiave);
+						safe_w_sql($str);
+							break;
+					}
+				}
 
 				if (!$RsUp)
 				{
@@ -162,27 +162,21 @@
 						if ($recalc)
 						{
 							$x=Params4Recalc($Chiave);
-							if ($x!==false)
-							{
+							if ($x!==false) {
 								list($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero)=$x;
 							}
-
-						// ricalcolo il vecchio e il nuovo
-							RecalculateShootoffAndTeams($indFEventOld,$teamFEventOld,$countryOld,$divOld,$clOld,$subClOld,$zeroOld);
-							RecalculateShootoffAndTeams($indFEvent,$teamFEvent,$country,$div,$cl,$subCl,$zero);
 
 						// rank di classe x tutte le distanze
 							$q="SELECT ToNumDist FROM Tournament WHERE ToId={$_SESSION['TourId']}";
 							$r=safe_r_sql($q);
 							$tmpRow=safe_fetch($r);
-							for ($i=0; $i<$tmpRow->ToNumDist;++$i)
-							{
+							for ($i=0; $i<$tmpRow->ToNumDist;++$i) {
 								CalcQualRank($i,$divOld.$clOld);
 								CalcQualRank($i,$div.$cl);
 							}
 
-						// individuale abs
 							MakeIndAbs();
+							MakeTeamsAbs();
 						}
 					}
 				}

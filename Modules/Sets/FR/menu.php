@@ -120,4 +120,9 @@ if(!empty($on) AND $_SESSION["TourLocRule"]=='FR' AND subFeatureAcl($acl,AclComp
             }
 		break;
 	}
+
+	$Modules = glob($CFG->DOCUMENT_PATH . 'Modules/Sets/FR/Modules/*/menu.php');
+	foreach($Modules as $Module) {
+		include($Module);
+	}
 }

@@ -16,10 +16,10 @@ require_once('Common/Lib/Fun_DateTime.inc.php');
 require_once('Common/Fun_Phases.inc.php');
 require_once('Qualification/Fun_Qualification.local.inc.php');
 
-function getPdfHeader($ForOnline=true) {
+function getPdfHeader($ForOnline=true, $fullFontSet=false) {
 	$RET=new StdClass();
 
-	$Sql = "SELECT ToCode, ToLocRule, ToType, ToTypeSubRule, ToName, ToComDescr, ToWhere, ToVenue, ToTimeZone, 
+	$Sql = "SELECT ToCode, ToLocRule, ToType, ToTypeSubRule, ToName, ToComDescr, ToWhere, ToVenue, ToTimeZone,
 		date_format(ToWhenFrom, '".get_text('DateFmtDB')."') as ToWhenFrom, date_format(ToWhenTo, '".get_text('DateFmtDB')."') as ToWhenTo,
 		ToWhenFrom AS DtFrom,ToWhenTo AS DtTo,
 		(ToImgL) as ImgL, (ToImgR) as ImgR, (ToImgB) as ImgB, ToGolds AS TtGolds, ToXNine AS TtXNine,ToGoldsChars,ToXNineChars,
@@ -76,6 +76,9 @@ function getPdfHeader($ForOnline=true) {
 		$RET->PageSize = 'LETTER';
 	}
     $RET->ToPrintChars = $r->ToPrintChars;
+    if($fullFontSet AND $r->ToPrintChars==0) {
+        $r->ToPrintChars = 1;
+    }
 	switch($r->ToPrintChars) {
 		case 0:		 // helvetica & standard european fonts
 			$RET->FontStd='helvetica';
@@ -280,8 +283,8 @@ function getStartList($ORIS='', $Event='', $Elim=false, $Filled=false, $isPool=f
 		if($MyRow->EnTimestamp and $MyRow->EnTimestamp>$Data->Timestamp) {
 			$Data->Timestamp=$MyRow->EnTimestamp;
 		}
-		if(empty($Data->OdfCodes[$MyRow->EventCode])) {
-			$Data->OdfCodes[$MyRow->EventCode]=array('event' => $MyRow->EvOdfCode, 'version' => $MyRow->DocVersion, 'versionDate' => $MyRow->DocVersionDate);
+		if(empty($Data->OdfCodes[$MyRow->EventCode??''])) {
+			$Data->OdfCodes[$MyRow->EventCode??'']=array('event' => $MyRow->EvOdfCode, 'version' => $MyRow->DocVersion, 'versionDate' => $MyRow->DocVersionDate);
 		}
 		unset($MyRow->EnTimestamp);
 		$MyRow->EventName=get_text($MyRow->EventName,'','',true);
@@ -310,7 +313,7 @@ function getStartList($ORIS='', $Event='', $Elim=false, $Filled=false, $isPool=f
 				$Data->Data['Items'][$MyRow->EventCode][] = $MyRow;
 			}
 		} else {
-			$Data->Data['Items'][$MyRow->EventCode][] = $MyRow;
+			$Data->Data['Items'][$MyRow->EventCode??''][] = $MyRow;
 		}
 	}
 
@@ -638,68 +641,24 @@ function getStatEntriesByEvent($ORIS='') {
 		}
 
 		// Teams
-		$Teams=array();
-
-		$MyQuery = getStatEntriesByEventQuery('TF');
+		$MyQuery = "select EvCode, EvEventName, count(*) as TotalTeams, count(distinct TeCoId) as Countries
+		    from Events
+		    inner join Teams on TeTournament=EvTournament and TeEvent=EvCode and TeFinEvent=1
+		    where EvTournament={$_SESSION['TourId']} and EvTeamEvent=1
+		    group by EvCode, EvProgr
+		    order by EvProgr";
 		$RsEv=safe_r_sql($MyQuery);
 		while($MyRowEv=safe_fetch($RsEv)) {
-			$Sql = "SELECT DISTINCT EcCode, EcTeamEvent, EcNumber 
-				FROM EventClass 
-				WHERE EcCode=" . StrSafe_DB($MyRowEv->EvCode) . " 
-					AND EcTeamEvent!=0 
-					AND EcTournament=" . StrSafe_DB($_SESSION['TourId']);
-			$RsEc=safe_r_sql($Sql);
-			if(safe_num_rows($RsEc)>0) {
-                $RuleCnt=0;
-                $Sql = "";
-                $MultiTeams=array(999);
-                while($MyRowEc=safe_fetch($RsEc)) {
-                    $ifc=ifSqlForCountry($MyRowEv->EvTeamCreationMode);
-                    $Sql .= (++$RuleCnt == 1 ? "FROM ": "INNER JOIN ");
-                    $Sql .= "(SELECT {$ifc} as C" . $RuleCnt . ", floor(SUM(IF(EnSubTeam=0,1,0))/$MyRowEc->EcNumber) AS QuantiMulti" . $RuleCnt . "
-						FROM Entries
-						INNER JOIN EventClass ON EnClass=EcClass AND EnDivision=EcDivision and if(EcSubClass=0, true, EcSubClass=EnSubClass) AND EnTournament=EcTournament AND EcTeamEvent=" . $MyRowEc->EcTeamEvent . " AND EcCode=" . StrSafe_DB($MyRowEc->EcCode) . "
-						WHERE {$ifc}<>0 AND EnTournament=" . StrSafe_DB($_SESSION['TourId']) . " AND EnTeam" . ($MyRowEv->EvMixedTeam ? 'Mix' : 'F') ."Event=1
-						group by {$ifc}, EnSubTeam
-						HAVING COUNT(EnId)>=" . $MyRowEc->EcNumber . ") as sqy";
-                    $Sql .= ($RuleCnt == 1 ? " ": $RuleCnt . " ON C1=C". $RuleCnt . " ");
-                    $MultiTeams[]='QuantiMulti'.$RuleCnt;
-                }
-                $Sql = "Select *, least(".implode(',', $MultiTeams).") as MinTeams ".$Sql;
-
-                $Rs=safe_r_sql($Sql);
-                $tmpQuanti=safe_num_rows($Rs);
-                $Countries=$tmpQuanti;
-                if($MyRowEv->EvMultiTeam!=0) {
-                    $tmpQuanti = 0;
-                    while($tmpRow=safe_fetch($Rs)) {
-                        $tmpQuanti += ($MyRowEv->EvMultiTeamNo == 0 ? $tmpRow->MinTeams : min($MyRowEv->EvMultiTeamNo,$tmpRow->MinTeams));
-                    }
-                }
-
-				$tmpSaved=(valueFirstPhase($MyRowEv->FirstPhase)==$MyRowEv->FirstPhase ? 0 : 8);
-				$tmpQuantiIn = $MyRowEv->EvNumQualified;
-				$tmpQuantiOut = $tmpQuanti-$tmpQuantiIn;
-				$tmpMatch = (min($tmpQuantiIn,$tmpQuanti) -$tmpSaved)-$MyRowEv->FirstPhase;
-				$tmpBye = $MyRowEv->FirstPhase-$tmpMatch;
-				$Teams[$MyRowEv->EvCode]=array(
-						'Name' => $MyRowEv->EventName,
-						'Number' => $tmpQuanti,
-						'Countries' => $Countries,
-						);
-			}
-		}
-		foreach($Teams as $EvCode => $Items) {
-			if(empty($Data->Data[$EvCode])) {
-				$Data->Data[$EvCode]=array(
-					'Name' => $Items['Name'],
-					'Number' => 0,
-					'Countries' => $Items['Countries'],
-					'Teams' => $Items['Number']
-					);
-			} else {
-				$Data->Data[$EvCode]['Teams']=$Items['Number'];
-			}
+            if(empty($Data->Data[$MyRowEv->EvCode])) {
+                $Data->Data[$MyRowEv->EvCode]=array(
+                    'Name' => $MyRowEv->EvEventName,
+                    'Number' => 0,
+                    'Countries' => $MyRowEv->Countries,
+                    'Teams' => $MyRowEv->TotalTeams,
+                );
+            } else {
+                $Data->Data[$MyRowEv->EvCode]['Teams']=$MyRowEv->TotalTeams;
+            }
 		}
 	} else {
 		$Data->Description=get_text('NumberOfEntriesByEvent', 'Tournament');
@@ -774,56 +733,31 @@ function getStatEntriesByEvent($ORIS='') {
 			get_text('FirstPhaseInOut','Tournament'),
 			);
 		$QR['Data']=array();
-		$MyQuery = getStatEntriesByEventQuery('TF');
+        $MyQuery="select count(*) as TotalTeams, EvNumQualified, EvFinalFirstPhase, EvCode, EvEventName as EventName, EvMixedTeam
+            from Events
+            inner join Teams on TeEvent=EvCode and TeTournament=EvTournament and TeFinEvent=1
+            where EvTeamEvent=1 and EvTournament={$_SESSION['TourId']}
+            group by EvCode, EvProgr
+            order by EvProgr";
 		$RsEv=safe_r_sql($MyQuery);
 		while($MyRowEv=safe_fetch($RsEv)) {
-			$Sql = "SELECT DISTINCT EcCode, EcTeamEvent, EcNumber FROM EventClass WHERE EcCode=" . StrSafe_DB($MyRowEv->EvCode) . " AND EcTeamEvent!=0 AND EcTournament=" . StrSafe_DB($_SESSION['TourId']);
-			$RsEc=safe_r_sql($Sql);
-			if(safe_num_rows($RsEc)>0) {
-				$RuleCnt=0;
-				$Sql = "";
-				$MultiTeams=array(999);
-				while($MyRowEc=safe_fetch($RsEc)) {
-					$ifc=ifSqlForCountry($MyRowEv->EvTeamCreationMode);
-					$Sql .= (++$RuleCnt == 1 ? "FROM ": "INNER JOIN ");
-					$Sql .= "(SELECT {$ifc} as C" . $RuleCnt . ", floor(SUM(IF(EnSubTeam=0,1,0))/$MyRowEc->EcNumber) AS QuantiMulti" . $RuleCnt . "
-						FROM Entries
-						INNER JOIN EventClass ON EnClass=EcClass AND EnDivision=EcDivision and if(EcSubClass=0, true, EcSubClass=EnSubClass) AND EnTournament=EcTournament AND EcTeamEvent=" . $MyRowEc->EcTeamEvent . " AND EcCode=" . StrSafe_DB($MyRowEc->EcCode) . "
-						WHERE {$ifc}<>0 AND EnTournament=" . StrSafe_DB($_SESSION['TourId']) . " AND EnTeam" . ($MyRowEv->EvMixedTeam ? 'Mix' : 'F') ."Event=1
-						group by {$ifc}, EnSubTeam
-						HAVING COUNT(EnId)>=" . $MyRowEc->EcNumber . ") as sqy";
-					$Sql .= ($RuleCnt == 1 ? " ": $RuleCnt . " ON C1=C". $RuleCnt . " ");
-					$MultiTeams[]='QuantiMulti'.$RuleCnt;
-				}
-				$Sql = "Select *, least(".implode(',', $MultiTeams).") as MinTeams ".$Sql;
+            $tmpSaved=max(0, $MyRowEv->EvNumQualified - (numMatchesByPhase($MyRowEv->EvFinalFirstPhase)*2));
+            $tmpQuantiIn = $MyRowEv->EvNumQualified;
+            $tmpQuantiOut = $MyRowEv->TotalTeams-$tmpQuantiIn;
+            $tmpMatch = (min($tmpQuantiIn,$MyRowEv->TotalTeams) -$tmpSaved)-numMatchesByPhase($MyRowEv->EvFinalFirstPhase);
+            $tmpBye = numMatchesByPhase($MyRowEv->EvFinalFirstPhase)-$tmpMatch;
 
-				$Rs=safe_r_sql($Sql);
-				$tmpQuanti=safe_num_rows($Rs);
-				if($MyRowEv->EvMultiTeam!=0) {
-					$tmpQuanti = 0;
-					while($tmpRow=safe_fetch($Rs)) {
-						$tmpQuanti += ($MyRowEv->EvMultiTeamNo == 0 ? $tmpRow->MinTeams : min($MyRowEv->EvMultiTeamNo,$tmpRow->MinTeams));
-					}
-				}
-
-				$tmpSaved=max(0, $MyRowEv->EvNumQualified - (numMatchesByPhase($MyRowEv->FirstPhase)*2));
-				$tmpQuantiIn = $MyRowEv->EvNumQualified;
-				$tmpQuantiOut = $tmpQuanti-$tmpQuantiIn;
-				$tmpMatch = (min($tmpQuantiIn,$tmpQuanti) -$tmpSaved)-numMatchesByPhase($MyRowEv->FirstPhase);
-				$tmpBye = numMatchesByPhase($MyRowEv->FirstPhase)-$tmpMatch;
-
-				$QR['Data'][$MyRowEv->EvCode]=array(
-					'Name' => $MyRowEv->EventName,
-					'Number' => $tmpQuanti,
-					'Invalid' => ($tmpMatch<=0),
-					'FirstPhase' => $MyRowEv->FirstPhase==0 ? "" : get_text(namePhase($MyRowEv->FirstPhase,$MyRowEv->FirstPhase).'_Phase'),
-					'Matches' => $MyRowEv->FirstPhase==0 ? "" : $tmpMatch,
-					'Byes' => $MyRowEv->FirstPhase==0  || $tmpMatch<0 ? "" : '(' . $tmpBye . ($tmpSaved!=0 ? '+' . $tmpSaved : '') . ')',
-					'ArchersIn' => $MyRowEv->FirstPhase==0 ? "" : ($tmpQuanti < $tmpQuantiIn ? $tmpQuanti : $tmpQuantiIn),
-					'ArchersOut' => $MyRowEv->FirstPhase==0 ? "" : ($tmpQuantiOut>0 ? '(' . $tmpQuantiOut . ')' : '---'),
-					'MixedTeam' => get_text($MyRowEv->EvMixedTeam ? 'Yes' : 'No'),
-					);
-			}
+            $QR['Data'][$MyRowEv->EvCode]=array(
+                'Name' => $MyRowEv->EventName,
+                'Number' => $MyRowEv->TotalTeams,
+                'Invalid' => ($tmpMatch<=0),
+                'FirstPhase' => $MyRowEv->EvFinalFirstPhase==0 ? "" : get_text(namePhase($MyRowEv->EvFinalFirstPhase,$MyRowEv->EvFinalFirstPhase).'_Phase'),
+                'Matches' => $MyRowEv->EvFinalFirstPhase==0 ? "" : $tmpMatch,
+                'Byes' => $MyRowEv->EvFinalFirstPhase==0  || $tmpMatch<0 ? "" : '(' . $tmpBye . ($tmpSaved!=0 ? '+' . $tmpSaved : '') . ')',
+                'ArchersIn' => $MyRowEv->EvFinalFirstPhase==0 ? "" : ($MyRowEv->TotalTeams < $tmpQuantiIn ? $MyRowEv->TotalTeams : $tmpQuantiIn),
+                'ArchersOut' => $MyRowEv->EvFinalFirstPhase==0 ? "" : ($tmpQuantiOut>0 ? '(' . $tmpQuantiOut . ')' : '---'),
+                'MixedTeam' => get_text($MyRowEv->EvMixedTeam ? 'Yes' : 'No'),
+                );
 		}
 		$Data->Data['TF']=$QR;
 	}
@@ -833,7 +767,7 @@ function getStatEntriesByEvent($ORIS='') {
 
 function getStatEntriesByCountries($ORIS='', $Athletes=false, $countryIndex=1) {
 	$Data=new StdClass();
-	$Data->Code='C30A';
+	$Data->Code='C30';
 	$Data->Order='2';
 	$Data->Description='Number of Entries by Country';
 	$Data->IndexName='Number of Entries by Country';
@@ -846,6 +780,10 @@ function getStatEntriesByCountries($ORIS='', $Athletes=false, $countryIndex=1) {
 	$Data->TotalShort=get_text('TotalShort','Tournament');
 	$Data->Total=get_text('Total');
 	$Data->Data=array();
+
+    $Data->DocVersion='';
+    $Data->DocVersionDate='';
+    $Data->DocVersionNotes='';
 
 	if(!$ORIS) {
 		$Data->Description=get_text('NumberOfEntriesByCountry', 'Tournament');
@@ -868,12 +806,17 @@ function getStatEntriesByCountries($ORIS='', $Athletes=false, $countryIndex=1) {
             $Data->LastUpdate=$MyRow->EnTimestamp;
         }
 		$Data->Data['Items'][$MyRow->NationCode]=$MyRow;
+        if(!empty($MyRow->DocVersion)) {
+            $Data->DocVersion=$MyRow->DocVersion;
+            $Data->DocVersionDate=$MyRow->DocVersionDate;
+            $Data->DocVersionNotes=$MyRow->DocNotes;
+        }
 	}
 
     //заберем из базы названия дивизионов и классов
-    $query = "select concat(trim(DivId), '|', trim(ClId)) as Code, 
+    $query = "select concat(trim(DivId), '|', trim(ClId)) as Code,
         concat(trim(DivDescription), '|', trim(ClDescription)) as Description
-        from Divisions cross join Classes 
+        from Divisions cross join Classes
         where DivTournament = " . StrSafe_DB($_SESSION['TourId']) . " and ClTournament = " . StrSafe_DB($_SESSION['TourId']);
     if ($Athletes) {
         $query .= " and DivAthlete = 1 and ClAthlete = 1";
@@ -935,11 +878,11 @@ function getCompetitionOfficials($ORIS=false) {
 function getStartListByCountries($ORIS=false, $Athletes=false, $orderByName=false, $Events=array(), $Sessions=array(), $includedRegionIndexes=array(1 => true, 2 => true, 3 => true)) {
 	$Data=new StdClass();
 
-	$Data->Code='C32E';
+	$Data->Code='C32A';
 	$Data->Order='2';
 	$Data->Description='Entries by Country';
-	$Data->Header=array("NOC","Country","Name","#W. Rank    ", "Date of Birth   #", "#Back No.  ", "Event");
-	$Data->HeaderPool=array("Target","Name","NOC","Country", "Points", "#W. Rank    ", "Date of Birth");
+	$Data->Header=array("NOC","Country","Name","#W. Rank", "Date of Birth#", "#Target", "Event");
+	$Data->HeaderPool=array("Target","Name","NOC","Country", "Points", "#W. Rank", "Date of Birth");
 	$Data->IndexName='Entries by Country';
 	$Data->HeaderWidth=array(10,45,45,15,20,15,45);
 	$Data->Phase='';
@@ -1036,13 +979,14 @@ function getStandingRecords($ORIS=true) {
 	$Data->Order='3';
 	$Data->Description='Standing Records';
 	$Data->Header=array(
-			"Record Description",
-			"§Score",
+			"Event",
+            "Type#",
+			"Score#",
 			"Name",
 			"§NOC\nCode",
 			"Location",
-			"#Date");
-	$Data->HeaderWidth=array(50, 15, 50, 10, 45, 0);
+			"Date#");
+	$Data->HeaderWidth=array(60, 10, 15, 45, 10, 35, 0);
 	$Data->IndexName='Records';
 	$Data->Phase='';
 	$Data->DocVersion='';
@@ -1073,8 +1017,6 @@ function getStandingRecords($ORIS=true) {
 	$MyQuery = getStandingRecordsQuery($ORIS);
 
 	$Rs=safe_r_sql($MyQuery);
-	$Record=array();
-	$Countries=array();
 	while ($MyRow=safe_fetch($Rs)) {
 		if($MyRow->RtRecDate=='0000-00-00') {
 			$MyRow->RtRecDate='';
@@ -1090,8 +1032,8 @@ function getStandingRecords($ORIS=true) {
 		}
 		$MyRow->RtRecExtra=unserialize($MyRow->RtRecExtra);
 
-		$Data->Data['Items'][$MyRow->EvTeamEvent]["$MyRow->EvRecCategory-$MyRow->RtRecCode"][]=$MyRow;
-		$Data->SubSections[$MyRow->EvTeamEvent]["$MyRow->EvRecCategory-$MyRow->RtRecCode"]=$MyRow->EventName . ' - ' . $MyRow->TrHeader;
+		$Data->Data['Items'][$MyRow->EvTeamEvent]["$MyRow->EvRecCategory - $MyRow->RtRecDistance"][]=$MyRow;
+		$Data->SubSections[$MyRow->EvTeamEvent]["$MyRow->EvRecCategory - $MyRow->RtRecDistance"]=$MyRow->EventName . ' - ' . $MyRow->TrHeader;
 		if(!empty($MyRow->DocVersion)) {
 			$Data->DocVersion=$MyRow->DocVersion;
 			$Data->DocVersionDate=$MyRow->DocVersionDate;
@@ -1111,13 +1053,14 @@ function getBrokenRecords($ORIS=true) {
 	$Data->Code='C81';
 	$Data->Order='4';
 	$Data->Description='Records Broken';
-	$Data->Header=array(
-			"Record Description",
-			"§Record Score\nold / new",
-			"Name",
-			"§NOC\nCode",
-			"#Date");
-	$Data->HeaderWidth=array(50, 30, 55, 15, 0);
+    $Data->Header=array(
+        "Event",
+        "Record\nType#",
+        "§Record Score\nold / new",
+        "Name",
+        "§NOC\nCode",
+        "Date#");
+    $Data->HeaderWidth=array(60, 15, 25, 65, 10, 0);
 	$Data->IndexName='Records Broken';
 	$Data->Phase='';
 	$Data->DocVersion='';
@@ -1148,16 +1091,11 @@ function getBrokenRecords($ORIS=true) {
 	$MyQuery = getBrokenRecordsQuery($ORIS);
 
 	$Rs=safe_r_sql($MyQuery);
-	$Record=array();
 	if($CheckDate=(getToday()<$Data->RecordAs)) {
 		$Data->RecordAs=getToday();
 	}
 	//error_reporting(E_ALL);
 	while ($MyRow=safe_fetch($Rs)) {
-		//if($MyRow->RtRecXNine and $MyRow->RtRecTotal==$MyRow->NewRecord and $MyRow->RtRecXNine>=$MyRow->NewXNine) {
-		//	// in case full scores the X are marked so check the Xs of the new record
-		//	continue;
-		//}
         if($MyRow->RecordDate>$Data->LastUpdate) {
             $Data->LastUpdate=$MyRow->RecordDate;
         }
@@ -1188,9 +1126,13 @@ function getBrokenRecords($ORIS=true) {
 			$MyRow->EventName=get_text($MyRow->EventName,'','',true);
 		}
 		$MyRow->RtRecExtra=unserialize($MyRow->RtRecExtra);
+        if(count($MyRow->RtRecExtra)>0) {
+            $MyRow->RtRecExtra=array(end($MyRow->RtRecExtra));
+        }
+        $MyRow->Archers=explode("\n", $MyRow->Archers);
 
-		$Data->Data['Items'][$MyRow->TeamEvent]["$MyRow->RecCategory-$MyRow->RtRecCode"][]=$MyRow;
-		$Data->SubSections[$MyRow->TeamEvent]["$MyRow->RecCategory-$MyRow->RtRecCode"]=$MyRow->RecCategoryName . ' - ' . $MyRow->TrHeader;
+		$Data->Data['Items'][$MyRow->TeamEvent]["$MyRow->RecCategory - $MyRow->RtRecDistance"][]=$MyRow;
+		$Data->SubSections[$MyRow->TeamEvent]["$MyRow->RecCategory - $MyRow->RtRecDistance"]=$MyRow->RecCategoryName . ' - ' . $MyRow->TrHeader;
 		if(!empty($MyRow->DocVersion)) {
 			$Data->DocVersion=$MyRow->DocVersion;
 			$Data->DocVersionDate=$MyRow->DocVersionDate;
@@ -1249,7 +1191,7 @@ function getStartListAlphabetical($ORIS='', $Athlete=false) {
 	$Data->Code='C32B';
 	$Data->Order='3';
 	$Data->Description='Entries by Name';
-	$Data->Header=array("Name","NOC","Country", '#W. Rank    ', "#Date of Birth  ", "#Back No.  ", "Event");
+	$Data->Header=array("Name","NOC","Country", '#W. Rank', "#Date of Birth", "#Target", "Event");
 	$Data->HeaderWidth=array(45, 10, 40, 15, 25, 15, 40);
 	$Data->Phase='';
 	$Data->Continue=get_text('Continue');
@@ -1343,14 +1285,14 @@ function getStartListAlphabetical($ORIS='', $Athlete=false) {
 }
 
 
-function getStartListCategory($ORIS=false, $orderByTeam=0, $Events=array()) {
+function getStartListCategory($ORIS=false, $orderByTeam=0, $Events=array(), $athletesOnly = true) {
 	$Data=new StdClass();
 
-	$Data->Code='C31C';
+	$Data->Code='C32C';
 	$Data->Order='3';
 	$Data->Description='Entries by Event';
-	$Data->Header=array("NOC", "Country", "#Back No.", "#W. Rank    ", " Date of Birth", "Name");
-	$Data->HeaderWidth=array(15, 40, 15, 15, 25, 65);
+	$Data->Header=array("NOC", "Country", "#Target", "W. Rank#", " Date of Birth", "Name");
+	$Data->HeaderWidth=array(15, 40, 15, 20, 25, 0);
 	$Data->Phase='';
 	$Data->Continue=get_text('Continue');
 	$Data->Data=array();
@@ -1362,22 +1304,23 @@ function getStartListCategory($ORIS=false, $orderByTeam=0, $Events=array()) {
     $Data->InternationalProtocol = getModuleParameter("Tournament", "InternationalProtocol", false, $_SESSION['TourId']);
 
 	$Data->Data['Fields'] = array(
-			'SesName' => get_text('Session'),
-			'Athlete' => get_text('Athlete'),
-			'Bib' => get_text('Code','Tournament'),
-			"Session" => get_text('SessionShort','Tournament'),
-			'TargetNo' => get_text('Target'),
-			'Nation' => get_text('Country'),
-			'NationCode' => get_text('Country'),
-            'DOB' => get_text('DOB', 'Tournament'),
-			'AgeClass' => get_text('AgeCl'),
-			'SubClass' => get_text('SubCl','Tournament'),
-			'DivDescription' => get_text('Division'),
-			'ClDescription' => get_text('Class'),
-			'Category' => get_text('Event'),
-			'Status' => get_text('Status', 'Tournament'),
-			'TargetFace' => get_text('TargetType'),
-			'Rank' => get_text('Rank'),
+        'SesName' => get_text('Session'),
+        'Athlete' => get_text('Athlete'),
+        'Id' => 'Id',
+        'Bib' => get_text('Code','Tournament'),
+        "Session" => get_text('SessionShort','Tournament'),
+        'TargetNo' => get_text('Target'),
+        'Nation' => get_text('Country'),
+        'NationCode' => get_text('Country'),
+        'DOB' => get_text('DOB', 'Tournament'),
+        'AgeClass' => get_text('AgeCl'),
+        'SubClass' => get_text('SubCl','Tournament'),
+        'DivDescription' => get_text('Division'),
+        'ClDescription' => get_text('Class'),
+        'Category' => get_text('Event'),
+        'Status' => get_text('Status', 'Tournament'),
+        'TargetFace' => get_text('TargetType'),
+        'Rank' => get_text('Rank'),
 	);
 
 	$Data->BisTarget = false;
@@ -1401,7 +1344,6 @@ function getStartListCategory($ORIS=false, $orderByTeam=0, $Events=array()) {
 	} else {
 		$Data->HideCols = GetParameter("IntEvent");
 		$Data->Description=get_text('StartlistTeam','Tournament');
-		$Data->Description=get_text('StartlistTeam','Tournament');
 	}
 
 	if(!empty($_REQUEST['TeamEvents'])) {
@@ -1415,7 +1357,7 @@ function getStartListCategory($ORIS=false, $orderByTeam=0, $Events=array()) {
 		$Events=$_REQUEST['TeamEvents'];
 	}
 
-	$MyQuery = getStartListCategoryQuery($ORIS, $orderByTeam, $Events);
+	$MyQuery = getStartListCategoryQuery($ORIS, $orderByTeam, $Events, $athletesOnly);
 	$OldCategory='';
 	$Group=0;
 
@@ -1424,12 +1366,12 @@ function getStartListCategory($ORIS=false, $orderByTeam=0, $Events=array()) {
         if($MyRow->EnTimestamp>$Data->LastUpdate) {
             $Data->LastUpdate=$MyRow->EnTimestamp;
         }
-		if($OldCategory != $MyRow->EventCode) {
+		if($OldCategory != $MyRow->IsTeam.$MyRow->EventCode) {
 			$Group++;
-			$OldCategory = $MyRow->EventCode;
+			$OldCategory = $MyRow->IsTeam.$MyRow->EventCode;
 		}
-
-		$MyRow->EventName=$MyRow->DivDescription . ' ' . $MyRow->ClDescription;
+        //$MyRow->IsTeam
+		$MyRow->EventName=$MyRow->DivDescription . ' ' . $MyRow->ClDescription;;
 		$MyRow->TfName=get_text($MyRow->TfName,'Tournament','',true);
 		$Data->Data['Items'][$Group][]=$MyRow;
 
@@ -1615,7 +1557,7 @@ function getQualificationIndividual($EventRequested='', $ORIS=false, $ShowRecord
 	return $Data;
 }
 
-function getRobin($options=[], $ORIS=false, $ShowTargetNo=true, $ShowRank=true) {
+function getRobin($options=[], $ORIS=false, $ShowTargetNo=true, $ShowRank=true, $ShowMatches=true) {
 	$Data=new StdClass();
 
 	$Data->Code='ROBIN';
@@ -1631,9 +1573,10 @@ function getRobin($options=[], $ORIS=false, $ShowTargetNo=true, $ShowRank=true) 
 	$Data->NumberDecimalSeparator = get_text('NumberDecimalSeparator');
 	$Data->Continue=get_text('Continue');
 	$Data->TotalShort=get_text('TotalShort','Tournament');
-	$Data->IndexName=get_text('ResultIndAbs', 'Tournament');
+	$Data->IndexName=get_text('ResultsRobin', 'Tournament');
     $Data->ShowTargetNo = $ShowTargetNo;
     $Data->ShowRank = $ShowRank;
+    $Data->ShowMatches = $ShowMatches;
 
 	if(!$ORIS) {
 		$Data->Description=get_text('ResultsRobin','Tournament');
@@ -1991,7 +1934,7 @@ function getBracketsTeams($EventRequested='', $ORIS=false, $ShowTargetNo=true, $
 	return $Data;
 }
 
-function getMedalList($ORIS=false, $TourId=0, $Event='', $Team='') {
+function getMedalList($ORIS=false, $TourId=0, $Event='', $Team=-1, $isC92=false) {
 	if(!$TourId) {
 		$TourId=$_SESSION['TourId'];
 	}
@@ -2000,7 +1943,12 @@ function getMedalList($ORIS=false, $TourId=0, $Event='', $Team='') {
 
 	$Data->Code='C93';
 	$Data->Description=get_text('MedallistsByEvent', 'Tournament');
-	$Data->Phase="Medallists by Event";
+	$Data->Phase="Medallists";
+    if($isC92) {
+        $Data->Code='C92'.($Team ? 'B':'A');
+        $Data->Description='Medallists';
+        $Data->Phase="Medallists";
+    }
 	$Data->Order="0";
 	$Data->LastUpdate='';
 	$Data->EvName=get_text('EvName');
@@ -2032,7 +1980,9 @@ function getMedalList($ORIS=false, $TourId=0, $Event='', $Team='') {
 	$options=array();
 	$options['tournament']=$TourId;
 	$options['event']=$Event;
-	$options['teamEvent']=$Team;
+    if($Team!=-1) {
+	    $options['teamEvent']=$Team;
+	}
 
 	$rank=Obj_RankFactory::create('MedalList',$options);
 	$rank->read();

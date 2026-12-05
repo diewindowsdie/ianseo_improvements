@@ -399,6 +399,9 @@ function printC58() {
     if($('#TeamComponents').is(':checked')) {
         options.push('TeamComponents=1');
     }
+    if($('#TargetAssignment').is(':checked')) {
+        options.push('TargetAssignment=1');
+    }
     $("[sesValue]").each((i, item) => {
         if($(item).is(':checked')) {
             options.push('ses[]='+$(item).attr('sesValue'));
@@ -455,9 +458,13 @@ function exportICS() {
 function activateSchedule(obj) {
     var form={
         Activate:$(obj).attr('ref'),
+        reqAction: ($(obj).closest('tr').hasClass('active') ? 0 : 1)
     }
     $.getJSON('AjaxActivate.php', form, function (data) {
-        $('[ref="'+$(obj).attr('ref')+'"]').closest('tr').toggleClass('active', data.active);
+        $('tr').removeClass('active');
+        $.each(data.active, function(key, refValue) {
+            $('[ref="'+refValue+'"]').closest('tr').addClass('active');
+        });
     })
 }
 

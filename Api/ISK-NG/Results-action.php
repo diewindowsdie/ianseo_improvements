@@ -457,7 +457,7 @@ if($isRW) {
 	                            RrLevSO DiSO, 
 	                            coalesce(IskDtArrowstring, '') as IskArrows, coalesce(IskDtIsClosest, '') as IskClosest  
 							from Events
-						    inner join RoundRobinMatches on RrMatchEvent=EvCode and RrMatchTournament=EvTournament and RrMatchMatchNo+100*RrMatchRound+10000*RrMatchGroup+1000000*RrMatchLevel in ({$matchnos})
+						    inner join RoundRobinMatches on RrMatchEvent=EvCode and RrMatchTeam=EvTeamEvent AND  RrMatchTournament=EvTournament and RrMatchMatchNo+100*RrMatchRound+10000*RrMatchGroup+1000000*RrMatchLevel in ({$matchnos})
 						    inner join RoundRobinLevel on RrLevTournament=EvTournament and RrLevTeam=EvTeamEvent and RrLevEvent=EvCode and RrLevLevel=RrMatchLevel
 							left join Countries on CoId=RrMatchAthlete and CoTournament=EvTournament and RrMatchTeam=1
 							left join Entries on EnId=RrMatchAthlete and EnTournament=EvTournament and RrMatchTeam=0
@@ -465,9 +465,9 @@ if($isRW) {
 								select IskDtArrowstring, IskDtIsClosest, IskDtMatchNo
 							    from IskData
 							    inner join IskDevices on IskDvTournament=IskDtTournament and IskDvDevice=IskDtDevice
-							    where IskDtType='M' and IskDtDevice IN ('" . implode("','", $id) . "') and IskDtEndNo={$end} and IskDtTeamInd=1 and IskDtEvent=" . StrSafe_DB($event) . " and IskDtTournament={$_SESSION['TourId']}
+							    where IskDtType='M' and IskDtDevice IN ('" . implode("','", $id) . "') and IskDtEndNo={$end} and IskDtTeamInd={$team} and IskDtEvent=" . StrSafe_DB($event) . " and IskDtTournament={$_SESSION['TourId']}
 							    ) IskData on IskDtMatchNo=RrMatchMatchNo+100*RrMatchRound+10000*RrMatchGroup+1000000*RrMatchLevel
-							where EvTournament={$_SESSION['TourId']} and EvTeamEvent=$team and EvCode=" . StrSafe_DB($event) . " ORDER BY RrMatchMatchNo";
+							where EvTournament={$_SESSION['TourId']} and EvTeamEvent={$team} and EvCode=" . StrSafe_DB($event) . " ORDER BY RrMatchMatchNo";
                             break;
                     }
                     $q = safe_r_sql($SQL);
@@ -1002,6 +1002,9 @@ if(!empty($_REQUEST['status']) AND is_array($_REQUEST['status']??[])) {
 					        foreach (explode(',', $r->{'TempTable'.($idx+1)}) as $tVal) {
 						        list($k, $v) = explode('#', $tVal);
 						        $k = intval($k)-1;
+                                if($k<0) {
+                                    continue;
+                                }
 						        if (strlen(str_replace(' ', '', $v)) == ($k<$r->DiEnds ? $r->DiArrows:$r->DiSO)) {
 							        $item['letters'][$l]['t'][$k] = 1;
 						        } else if (strlen(str_replace(' ', '', $v)) != 0) {

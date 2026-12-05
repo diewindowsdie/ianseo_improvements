@@ -9,6 +9,7 @@ $lang['Cert-Level5']='Ianseo Crew';
 $lang['CertificateManagement']='Certificate Management';
 $lang['GenerateFile']='Create File';
 $lang['GenerateFileRyngDyng']='Create Ryngdyng Command Sequence';
+$lang['GenerateRandom']='Generate Random Data';
 $lang['ResetItems']='Reset Items.<br/>This action will not ask for confirmation and cannot be undone!<br/>Resetting qualifications will reset all subsequent events too!';
 $lang['ResetResult']='The requested sessions have been reset';
 $lang['ResetSessions']='Confirm Reset';

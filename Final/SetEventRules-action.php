@@ -51,27 +51,7 @@ switch($_REQUEST['act']) {
 			// SO Reset
 			ResetShootoff($EVENT,$TEAM ? 1 : 0,0);
 			if($TEAM) {
-				$queries=[];
-
-				// recalculate max team people
 				calcMaxTeamPerson(array($EVENT));
-
-				// rebuild teams and team components
-				$queries[] = "DELETE FROM Teams WHERE TeTournament={$_SESSION['TourId']} AND TeFinEvent=1 AND TeEvent=" . StrSafe_DB($EVENT) . " ";
-				$queries[] = "DELETE FROM TeamComponent WHERE TcTournament={$_SESSION['TourId']} AND TcFinEvent=1 AND TcEvent=". StrSafe_DB($EVENT) . " ";
-				$queries[] = "DELETE FROM TeamFinComponent WHERE TfcTournament={$_SESSION['TourId']} AND TfcEvent=" .  StrSafe_DB($EVENT) . " ";
-
-				// elimino le griglie
-				$queries[] = "UPDATE TeamFinals SET TfTeam=0, TfSubTeam=0, TfScore=0, TfSetScore=0, TfSetPoints='', TfSetPointsByEnd='', TfWinnerSet=0, TfTie=0, 
-					TfArrowstring='', TfTiebreak='', TfArrowPosition='', TfTiePosition='', TfWinLose=0, 
-					TfDateTime=NOW(), TfLive=0, TfStatus=0, TfShootFirst=0, TfShootingArchers='', TfConfirmed=0, TfNotes='' 
-					WHERE TfEvent=" . StrSafe_DB($EVENT) . " AND TfTournament={$_SESSION['TourId']} ";
-
-				foreach ($queries as $q) {
-					safe_w_sql($q);
-				}
-
-				// teamabs
 				MakeTeamsAbs();
 			} else {
 				MakeIndAbs();
@@ -109,27 +89,7 @@ switch($_REQUEST['act']) {
 			// SO Reset
 			ResetShootoff($EVENT,$TEAM ? 1 : 0,0);
 			if($TEAM) {
-				$queries=[];
-
-				// recalculate max team people
 				calcMaxTeamPerson(array($EVENT));
-
-				// rebuild teams and team components
-				$queries[] = "DELETE FROM Teams WHERE TeTournament={$_SESSION['TourId']} AND TeFinEvent=1 AND TeEvent=" . StrSafe_DB($EVENT) . " ";
-				$queries[] = "DELETE FROM TeamComponent WHERE TcTournament={$_SESSION['TourId']} AND TcFinEvent=1 AND TcEvent=". StrSafe_DB($EVENT) . " ";
-				$queries[] = "DELETE FROM TeamFinComponent WHERE TfcTournament={$_SESSION['TourId']} AND TfcEvent=" .  StrSafe_DB($EVENT) . " ";
-
-				// elimino le griglie
-				$queries[] = "UPDATE TeamFinals SET TfTeam=0, TfSubTeam=0, TfScore=0, TfSetScore=0, TfSetPoints='', TfSetPointsByEnd='', TfWinnerSet=0, TfTie=0, 
-					TfArrowstring='', TfTiebreak='', TfArrowPosition='', TfTiePosition='', TfWinLose=0, 
-					TfDateTime=NOW(), TfLive=0, TfStatus=0, TfShootFirst=0, TfShootingArchers='', TfConfirmed=0, TfNotes='' 
-					WHERE TfEvent=" . StrSafe_DB($EVENT) . " AND TfTournament={$_SESSION['TourId']} ";
-
-				foreach ($queries as $q) {
-					safe_w_sql($q);
-				}
-
-				// teamabs
 				MakeTeamsAbs();
 			} else {
 				MakeIndAbs();

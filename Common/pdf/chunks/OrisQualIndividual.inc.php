@@ -52,7 +52,7 @@ if(count($rankData['sections'])) {
 		$snapDistance = ($PdfData->family=='Snapshot' ? $section['meta']['snapDistance']: 0);
 
 		//Preparo l'array di header di stampa
-		$arrTitles=array("@Rank","@Back No.#", "@Name", "@NOC");
+		$arrTitles=array("@Rank","@Target#", "@Name", "@NOC");
 		$arrSizes=array();
 		if($section['meta']['running']) {
 			$arrSizes=array(10,10,35 + $AddSize,10);
@@ -155,6 +155,9 @@ if(count($rankData['sections'])) {
 				} else if($item['rank'] < $section['meta']['qualifiedNo']+$section['meta']['firstQualified'] AND ($item['ct']??0)>1) {
 					$tmpNote .=  $pdf->CoinTossShort;
 				}
+                if($item['irm']==5){
+                    $tmpNote .= $item['irmText'];
+                }
 				if($item['notes']) {
 					$tmpNote .= ' ' . $item['notes'];
 				}

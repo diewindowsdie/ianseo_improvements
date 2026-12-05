@@ -35,6 +35,7 @@ $lang['AutoCHK-Names']='Cek juga Nama Lengkap/Keluarga';
 $lang['AutoCHK-nobody']='Tidak ada seorangpun dengan Kode ini yang ada di DB saat ini... SILAKAN LANGSUNG KE MEJA';
 $lang['AutoCHK-PaidPracticeExtra']='Bendera Latihan Berbayar';
 $lang['AutoCHK-Print']='Cetak kartu akreditasi secara otomatis';
+$lang['AutoCHK-Summary']='Tabel Ringkasan';
 $lang['BackCat']='Latar Belakang Kategori';
 $lang['BackColor']='Warna Latar Belakang';
 $lang['BackNoComplete']='Nomor Atlet Lengkap';

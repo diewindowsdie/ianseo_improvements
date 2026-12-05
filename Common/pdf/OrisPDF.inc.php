@@ -31,8 +31,8 @@ class OrisPDF extends IanseoPdf {
 
 
 	//Constructor
-	function __construct($DocNumber, $DocTitle, $headers='') {
-		parent::__construct($DocTitle, true, $headers);
+	function __construct($DocNumber, $DocTitle, $headers='', $fullFontSet=false) {
+		parent::__construct($DocTitle, true, $headers, true, $fullFontSet);
 		if($this->ToPaths['ToBottom']) {
             $im=getimagesize($this->ToPaths['ToBottom']);
             if($im[0]/$im[1] < 17) {
@@ -102,39 +102,39 @@ class OrisPDF extends IanseoPdf {
 		if($this->ToPaths['ToLeft']) {
 			$im=getimagesize($this->ToPaths['ToLeft']);
 			$this->Image($this->ToPaths['ToLeft'], 10, 5, 0, $ImgSizeReq);
-			$LeftStart += ($im[0] * $ImgSizeReq / $im[1]);
+			$LeftStart += ($im[0] * $ImgSizeReq / $im[1])+1;
 		}
 		if($this->ToPaths['ToRight']) {
 			$im=getimagesize($this->ToPaths['ToRight']);
 			$this->Image($this->ToPaths['ToRight'], (($this->w-10) - ($im[0] * $ImgSizeReq / $im[1])), 5, 0, $ImgSizeReq);
-			$RightStart += ($im[0] * $ImgSizeReq / $im[1]);
+			$RightStart += ($im[0] * $ImgSizeReq / $im[1])+1;
 		}
 
 		//Where & When
 		$this->SetXY($LeftStart,5);
 		$this->SetFont($this->FontStd,'',10);
-		$this->MultiCell(40, 5, $this->Where,0,'L');
+		$this->MultiCell(35, 5, $this->Where,0,'L');
 		$this->SetXY($LeftStart,20);
 	// patch
-		$this->MultiCell(40, 5, TournamentDate2StringShort($this->DtFrom,$this->DtTo),0,'L');
+		$this->MultiCell(35, 5, TournamentDate2StringShort($this->DtFrom,$this->DtTo),0,'L');
 
 		//Competition Name
-		$this->SetXY($LeftStart+40,5);
+		$this->SetXY($LeftStart+35,5);
 		$this->SetFont($this->FontStd,'B',11);
-		$this->Cell($this->w-$LeftStart-$RightStart-40, 5, preg_replace("/[\r\n]+/sim", ' ', $this->Name),0,0,'L');
+		$this->Cell($this->w-$LeftStart-$RightStart-35, 5, preg_replace("/[\r\n]+/sim", ' ', $this->Name),0,0,'L');
 
 		//Event Name if available
 		if($this->Event != '') {
-			$this->SetXY($LeftStart+40,12.5);
+			$this->SetXY($LeftStart+35,12.5);
 			$this->SetFont($this->FontStd,'B',11);
-			$this->Cell($this->w-$LeftStart-$RightStart-40, 5, $this->Event,0,0,'L');
+			$this->Cell($this->w-$LeftStart-$RightStart-35, 5, $this->Event,0,0,'L');
 		}
 
 		//Event Phase if available
 		if($this->EvPhase != '') {
-			$this->SetXY($LeftStart+40,19.5);
+			$this->SetXY($LeftStart+35,19.5);
 			$this->SetFont($this->FontStd,'B',11);
-			$this->Cell($this->w-$LeftStart-$RightStart-40, 5, $this->EvPhase,0,0,'L');
+			$this->Cell($this->w-$LeftStart-$RightStart-35, 5, $this->EvPhase,0,0,'L');
 		}
 
 
@@ -223,13 +223,13 @@ class OrisPDF extends IanseoPdf {
 
 		$this->SetFont($this->FontStd,'',8);
 		$this->SetXY(10,$TopStart);
-		$this->Cell(60,3,mb_convert_case($this->FooterPrefix . $this->Number, MB_CASE_UPPER, "UTF-8"),0,0,'L');
+		$this->Cell(60,3,mb_convert_case($this->FooterPrefix . $this->Number, MB_CASE_UPPER, "UTF-8").($this->Version ? ' V. '.$this->Version : ''),0,0,'L');
         if($this->printPageNo) {
 		    $this->SetXY($this->w-60,$TopStart);
             $this->Cell(60, 3, 'Page ' . $this->getAliasNumPage() . '/' . $this->getAliasNbPages(), 0, 0, 'R');
         }
 		$this->SetXY($this->w/2-30,$TopStart);
-		$this->Cell(60,3,'Report Created: ' . date('d M Y H:i',$this->utsReportCreated).' @ UTC'.$this->TzOffset.($this->Version ? ' (v. '.$this->Version.')' : ''),0,0,'C');
+		$this->Cell(60,3,'Report Created: ' . date('d M Y H:i',$this->utsReportCreated).' @ UTC'.$this->TzOffset,0,0,'C');
 
 		$im=NULL;
 		if($this->ToPaths['ToBottom']) {
@@ -396,8 +396,12 @@ class OrisPDF extends IanseoPdf {
 		$this->EvComment = $comment;
 	}
 
-	function samePage($rowNo, $rowHeight=3.5, $y='', $addPage=true) {
-		return !$this->checkPageBreak($rowNo * $rowHeight, $y, $addPage);
+	function samePage($rowNo, $rowHeight=3.5, $y=null, $addPage=true) {
+        if(($rowNo * $rowHeight) > ($this->getPageHeight() - (OrisPDF::bottomMargin+$this->extraBottomMargin+OrisPDF::topMargin))/2) {
+            return false;
+        } else {
+            return !$this->checkPageBreak($rowNo * $rowHeight, $y, $addPage);
+        }
 	}
 
 	function setOrisCode($newCode='', $newTitle='', $force=false) {

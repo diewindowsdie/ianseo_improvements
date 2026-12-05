@@ -5,155 +5,6 @@ require_once('Common/Lib/Obj_RankFactory.php');
 require_once('Common/Lib/CommonLib.php');
 require_once('Final/Fun_ChangePhase.inc.php');
 
-/**
- * Esegue il passaggio di fase per gli individuali
- *
- * @param int $t: id torneo
- * @param string $e: filtro sull'evento se != null
- * @param int $p: filtro (nella join) sulla fase se != null
- * @param int $m: filtro (nella join) sul matchno se != null. Se è settato lui verrà ignorato $p
- *
- * @return: mixed
- * 		Se $e != null e $m != null significa che la query ritorna uno scontro secco quindi verranno ritornate le due righe.
- * 		Verranno inoltre ritornati nello stesso caso anche l'id dell'atleta da propagare e il risultato della propagazione (int 0 o 1)
- *
- * 		Ritorna false negli altri casi
- */
-//TODO predisporre anche per più matchno in modo da usarla con htt
-	function NextPhaseInd($t=null,$e=null,$p=null,$m=null)
-	{
-		$tour=(!is_null($t) ? $t : $_SESSION['TourId']);
-
-		$eventFilter=(!is_null($e) ? "AND FinEvent=" . StrSafe_DB($e) . " " : "");
-
-		$joinFilter="";
-		if (!is_null($p))
-			$joinFilter=" AND GrPhase=" . StrSafe_DB($p) . " ";
-
-		if (!is_null($m))
-		{
-			$m1=-1;
-			$m2=-1;
-
-			if ($m%2==0)
-			{
-				$m1=$m;
-				$m2=$m+1;
-			}
-			else
-			{
-				$m1=$m-1;
-				$m2=$m;
-			}
-			$joinFilter="AND (GrMatchNo=" . $m1 . " OR GrMatchNo=" . ($m2) .  ") ";
-		}
-
-
-		$query="";
-
-		$query
-			= "SELECT CONCAT(EnFirstName,' ',SUBSTRING(EnName,1,1),'.') AS Atleta,"
-			. "CoCode,CoName,"
-			. "GrPhase,	/* Grids*/ "
-			. "FinMatchNo AS MatchNo,FinEvent AS `Event`, FinAthlete AS Athlete, FinScore AS Score,FinTie AS Tie, "
-			. "IF(GrPhase>2, FLOOR(FinMatchNo/2),FLOOR(FinMatchNo/2)-2) AS NextMatchNo "
-			. "FROM Finals INNER JOIN Grids ON FinMatchNo=GrMatchNo " . $joinFilter . " "
-			. "LEFT JOIN Entries ON FinAthlete=EnId "
-			. "WHERE FinTournament=" . StrSafe_DB($tour) . " " . $eventFilter . " "
-			. "ORDER BY FinEvent, NextMatchNo ASC, FinScore DESC, FinTie DESC ";
-
-		$propagato=0;
-		$athProp = 0;
-
-		$rs=safe_r_sql($query);
-
-		if (safe_num_rows($rs) && safe_num_rows($rs)%2==0)
-		{
-			while ($row0 = safe_fetch($rs))
-			{
-				$row1 = safe_fetch($rs);
-
-				$athProp = 0;
-
-				if ($row0->GrPhase>=2)
-				{
-					if (($row0->Score>0 || $row0->Tie>0) &&
-						($row0->Score!=$row1->Score || $row0->Tie!=$row1->Tie))
-					{
-						$MyUpQuery = "UPDATE Finals SET ";
-						$MyUpQuery.= "FinAthlete =" . StrSafe_DB($row0->Athlete) . ", ";
-						$MyUpQuery.= "FinDateTime=" . StrSafe_DB(date('Y-m-d H:i:s')) . " ";
-						$MyUpQuery.= "WHERE FinEvent=" . StrSafe_DB($row0->Event) . " AND FinMatchNo=" . StrSafe_DB($row0->NextMatchNo) . " AND FinTournament=" . StrSafe_DB($tour) . " ";
-						$RsUp=safe_w_sql($MyUpQuery);
-						//print '1 ' . $MyUpQuery . '<br>';
-						$athProp=$row0->Athlete;
-					}
-					else
-					{
-						$MyUpQuery = "UPDATE Finals SET ";
-						$MyUpQuery.= "FinAthlete ='0', ";
-						$MyUpQuery.= "FinDateTime=" . StrSafe_DB(date('Y-m-d H:i:s')) . " ";
-						$MyUpQuery.= "WHERE FinEvent=" . StrSafe_DB($row0->Event) . " AND FinMatchNo=" . StrSafe_DB($row0->NextMatchNo) . " AND FinTournament=" . StrSafe_DB($tour) . " ";
-						$RsUp=safe_w_sql($MyUpQuery);
-						//print '2 ' . $MyUpQuery . '<br>';
-					}
-				}
-
-				if ($row1->GrPhase==2)
-				{
-					if (($row1->Score>0 || $row1->Tie>0) &&
-						($row0->Score!=$row1->Score || $row0->Tie!=$row1->Tie))
-					{
-					//print $row0->score.' - ' .$row1->score . ' + '. $row0->tie.' - ' .$row1->tie .'<br>';
-						$MyUpQuery = "UPDATE Finals SET ";
-						$MyUpQuery.= "FinAthlete =" . StrSafe_DB($row1->Athlete) . ", ";
-						$MyUpQuery.= "FinDateTime=" . StrSafe_DB(date('Y-m-d H:i:s')) . " ";
-						$MyUpQuery.= "WHERE FinEvent=" . StrSafe_DB($row1->Event) . " AND FinMatchNo=" . StrSafe_DB(($row1->NextMatchNo+2)) . " AND FinTournament=" . StrSafe_DB($tour) . " ";
-						$RsUp=safe_w_sql($MyUpQuery);
-						//print '3 ' . $MyUpQuery . '<br>';
-						$athProp=$row1->Athlete;
-					}
-					else
-					{
-						$MyUpQuery = "UPDATE Finals SET ";
-						$MyUpQuery.= "FinAthlete =" . StrSafe_DB($row1->Athlete) . ", "; // 0
-						$MyUpQuery.= "FinDateTime=" . StrSafe_DB(date('Y-m-d H:i:s')) . " ";
-						$MyUpQuery.= "WHERE FinEvent=" . StrSafe_DB($row1->Event) . " AND FinMatchNo=" . StrSafe_DB(($row1->NextMatchNo+2)) . " AND FinTournament=" . StrSafe_DB($tour) . " ";
-						$RsUp=safe_w_sql($MyUpQuery);
-					}
-					//print '4 ' . $MyUpQuery . '<br>';
-				}
-			}
-
-		// propagazione
-			$propaga=true;
-			if (!is_null($e) && !is_null($m) && $m<=7)
-				$propaga=false;
-
-			if ($propaga)
-			{
-				$oldId=($athProp!=0 ? StrSafe_DB($row1->Athlete) : StrSafe_DB($row0->Athlete) . ',' . StrSafe_DB($row1->Athlete));
-
-				$Update
-					= "UPDATE Finals SET "
-					. "FinAthlete=" . StrSafe_DB($athProp) . " "
-					. "WHERE FinAthlete IN (" . $oldId . ") AND FinTournament=" . StrSafe_DB($tour) . " AND FinEvent=" . StrSafe_DB($e) . " AND FinMatchNo<" . StrSafe_DB($row0->NextMatchNo) . " AND (FinScore<>0 OR FinTie<>0) ";
-				$RsProp = safe_w_sql($Update);
-
-				if (safe_w_affected_rows()>0)
-				{
-					$propagato=1;
-				}
-			}
-
-		}
-
-		if (!is_null($e) && !is_null($m))
-			return array($row0,$row1,$athProp,$propagato);
-		else
-			return false;
-	}
-
 	function ExportLSTFinInd($Event=null)
 	{
 		$rank=Obj_RankFactory::create('FinalInd',array());
@@ -337,6 +188,8 @@ require_once('Final/Fun_ChangePhase.inc.php');
 					f2.FinArrowPosition as pos2,
 					f1.FinTiePosition as tiepos1,
 					f2.FinTiePosition as tiepos2,
+					f1.FinSigned AS signed1,
+					f2.FinSigned AS signed2,
 					fs1.FSTarget AS target1,
 					fs2.FSTarget AS target2,
 					fs1.FSScheduledDate	AS FsDate1,
@@ -455,6 +308,8 @@ require_once('Final/Fun_ChangePhase.inc.php');
 					tf2.TfStatus AS status2,
 					tf1.TfWinLose AS win1,
 					tf2.TfWinLose AS win2,
+					tf1.TfSigned AS signed1,
+					tf2.TfSigned AS signed2,
 					fs1.FSTarget AS target1,
 					fs2.FSTarget AS target2,
 					fs1.FSScheduledDate	AS FsDate1,
@@ -475,6 +330,8 @@ require_once('Final/Fun_ChangePhase.inc.php');
 					tf2.TfGolds as golds2,
 					tf1.TfXNines as xnines1,
 					tf2.TfXNines as xnines2,
+					tf1.TfShootingArchers as archers1,
+					tf2.TfShootingArchers as archers2,
 					IF(tf1.TfDateTime>=tf2.TfDateTime,tf1.TfDateTime,tf2.TfDateTime) AS LastUpdate
 			";
 
@@ -563,6 +420,8 @@ require_once('Final/Fun_ChangePhase.inc.php');
 					IF(c2.CoName IS NOT NULL, c2.CoName,'') AS countryName2,
 					f1.FinMatchNo AS match1,
 					f2.FinMatchNo AS match2,
+					f1.FinSigned AS signed1,
+					f2.FinSigned AS signed2,
 					fs1.FSTarget AS target1,
 					fs2.FSTarget AS target2,
 					f1.FinEvent AS event,
@@ -671,6 +530,8 @@ require_once('Final/Fun_ChangePhase.inc.php');
 					tf2.TfMatchNo AS match2,
 					fs1.FSTarget AS target1,
 					fs2.FSTarget AS target2,
+					tf1.TfSigned AS signed1,
+					tf2.TfSigned AS signed2,
 					ev1.EvEventName AS eventName,
 					ev1.EvFinalFirstPhase as firstPhase,
 					tf1.TfEvent AS event,
@@ -748,8 +609,8 @@ function setLiveSession($TeamEvent, $event, $match, $TourId=0, $Toggle=true) {
         $Where="RrMatchTournament=$TourId and RrMatchEvent=".StrSafe_DB($event)." and (RrMatchLevel*1000000)+(RrMatchGroup*10000)+(RrMatchRound*100)+RrMatchMatchNo in ($match, ".($match+1).") and RrMatchTeam=".($TeamEvent ? 1 : 0);
 
         $sql="select RrMatchLive Live, if(RrMatchScheduledDate>0, RrMatchScheduledDate, '') as RrMatchScheduledDate,
-                concat_ws('|', RrLevName, RrMatchLevel, RrGrName, RrMatchGroup, RrMatchRound) Session,
-                RrMatchRound Distance,
+                concat_ws('|', RrLevName, RrMatchLevel, RrGrName, RrMatchGroup, RrMatchRound, RrMatchTeam) Session,
+                0 as Distance,
                 if(RrMatchScheduledTime=0, '', date_format(RrMatchScheduledTime, '%H:%i')) Start,
                 (RrMatchLevel*1000000)+(RrMatchGroup*10000)+(RrMatchRound*100) as OrderPhase
             from RoundRobinMatches

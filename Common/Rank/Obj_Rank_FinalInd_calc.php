@@ -58,19 +58,17 @@
 		protected function writeRow($id,$event,$rank)
 		{
 			$date=date('Y-m-d H:i:s');
-			$q="
-				UPDATE
-					Individuals
-				SET
-					IndRankFinal={$rank},
-					IndTimestampFinal='{$date}'
-				WHERE
-					IndTournament={$this->tournament} AND IndEvent='{$event}' AND IndId={$id} and IndIrmTypeFinal<15
-			";
+			$q="UPDATE Individuals SET IndRankFinal={$rank} 
+                   WHERE IndTournament={$this->tournament} AND IndEvent='{$event}' AND IndId={$id} and IndIrmTypeFinal<15";
 			//print $q.'<br><br>';
-			$r=safe_w_sql($q);
+            safe_w_sql($q);
+            if(safe_w_affected_rows()>0) {
+                safe_w_sql("UPDATE Individuals SET IndTimestampFinal='{$date}' 
+                   WHERE IndTournament={$this->tournament} AND IndEvent='{$event}' AND IndId={$id} and IndIrmTypeFinal<15");
+                $this->rankChanged[] = $event;
+            }
 
-			return ($r!==false);
+			return true;
 		}
 
 	/*
@@ -103,11 +101,12 @@
 				SET
 					IndRankFinal=IF(IndRank> coalesce(sqyQualified, IF(EvElim1=0 && EvElim2=0, EvNumQualified, IF(EvElim1=0,EvElim2,EvElim1))), IndRank, 0),
 					IndTimestampFinal='{$date}'
-				WHERE IndTournament={$this->tournament} AND EvCode='{$event}' AND EvTeamEvent=0
-
-			";
-			//print $q;exit;
-			return (safe_w_sql($q)!==false);
+				WHERE IndTournament={$this->tournament} AND EvCode='{$event}' AND EvTeamEvent=0";
+            safe_w_sql($q);
+            if(safe_w_affected_rows()>0) {
+                $this->rankChanged[] = $event;
+            }
+			return true;
 		}
 
 	/**
@@ -146,8 +145,11 @@
 				WHERE
 					ElTournament={$this->tournament} AND ElEventCode='{$event}' AND ElElimPhase=0 AND ElRank>{$num}
 			";
-		//print $q	;exit;
-			return (safe_w_sql($q)!==false);
+            safe_w_sql($q);
+            if(safe_w_affected_rows()>0) {
+                $this->rankChanged[] = $event;
+            }
+            return true;
 		}
 
 	/**
@@ -186,8 +188,11 @@
 				WHERE
 					ElTournament={$this->tournament} AND ElEventCode='{$event}' AND ElElimPhase=1 AND ElRank>{$num}
 			";
-	//print $q;exit;
-			return (safe_w_sql($q)!==false);
+            safe_w_sql($q);
+            if(safe_w_affected_rows()>0) {
+                $this->rankChanged[] = $event;
+            }
+            return true;
 		}
 
 	/**
@@ -226,11 +231,12 @@
 				SELECT EvElimType, EvWinnerFinalRank, SubCodes, EvCodeParent, GrPhase, EvFinalFirstPhase, least(f.FinMatchNo,f2.FinMatchNo) as MatchNo,
 					if((EvMatchArrowsNo & GrBitPhase)=0, EvFinArrows, EvElimArrows) DiEndArrows,
 					if((EvMatchArrowsNo & GrBitPhase)=0, EvFinArrows*EvFinEnds, EvElimArrows*EvElimEnds) DiArrows,
-				    f.FinAthlete AS AthId, i.IndRank as AthRank, f2.FinAthlete AS OppAthId, i2.IndRank as OppAthRank,
+				    f.FinAthlete AS AthId, i.IndRank as AthRank, ABS(i.IndSO) as AthSO, f2.FinAthlete AS OppAthId, i2.IndRank as OppAthRank, ABS(i2.IndSO) as OppAthSO,
 					f.FinIrmType as IrmType, f2.FinIrmType as OppIrmType, f.FinWinLose as WinLose, f2.FinWinLose as OppWinLose,
 					f.FinArrowstring as Arrowstring, f2.FinArrowstring as OppArrowstring, f.FinSetPoints as SetPoints, f2.FinSetPoints as OppSetPoints,
 					f.FinTiebreak as Tiebreak, f2.FinTiebreak as OppTiebreak,
-					f.FinScore AS Score,f.FinTie AS Tie, f2.FinScore AS OppScore,f2.FinTie as OppTie, f.FinMatchNo as RealMatchNo, f2.FinMatchNo as OppRealMatchNo
+					f.FinScore AS Score,f.FinTie AS Tie, f2.FinScore AS OppScore,f2.FinTie as OppTie, f.FinMatchNo as RealMatchNo, f2.FinMatchNo as OppRealMatchNo,
+					(ToCategory IN (4,8)) as isField3D
 				FROM
 					Finals AS f
 					INNER JOIN Finals AS f2 ON f.FinEvent=f2.FinEvent AND f.FinMatchNo=IF((f.FinMatchNo % 2)=0,f2.FinMatchNo-1,f2.FinMatchNo+1) AND f.FinTournament=f2.FinTournament
@@ -238,6 +244,7 @@
 					left JOIN Individuals AS i2 ON i2.IndId=f2.FinAthlete AND i2.IndTournament=f2.FinTournament and i2.IndEvent=f2.FinEvent
 					INNER JOIN Grids ON f.FinMatchNo=GrMatchNo
 					INNER JOIN Events ON f.FinEvent=EvCode AND f.FinTournament=EvTournament AND EvTeamEvent=0
+                    INNER JOIN Tournament on f.FinTournament=ToId
 					left join (select group_concat(DISTINCT concat(EvCode, '@', EvFinalFirstPhase)) SubCodes, EvCodeParent SubMainCode, EvFinalFirstPhase SubFirstPhase from Events where EvCodeParent!='' and EvTeamEvent=0 and EvTournament={$this->tournament} group by EvCodeParent, EvFinalFirstPhase) Secondary on SubMainCode=EvCode and SubFirstPhase=GrPhase/2
 				WHERE
 					f.FinTournament={$this->tournament} AND f.FinEvent='{$event}' AND GrPhase={$realphase}
@@ -246,6 +253,7 @@
 					least(f.FinMatchNo,f2.FinMatchNo)";
 
 			$rs=safe_r_sql($q);
+            $firstRankedPosition = 1;
 
 			if (safe_num_rows($rs)>0) {
 			/*
@@ -258,6 +266,7 @@
 			 * Per le altre fasi si cicla nel recordset che ha il numero di righe >=0
 			 */
 				$myRow=safe_fetch($rs);
+                $firstRankedPosition = $myRow->EvWinnerFinalRank;
 
 				// trasformo la fase
 					$phase=namePhase($myRow->EvFinalFirstPhase, $realphase);
@@ -286,14 +295,14 @@
                     $toWrite=array();
 					if ($phase==0) {
 					// vincente
-						$toWrite[]=array('event'=>$EventToUse,'id'=>$myRow->OppAthId,'rank'=>$myRow->EvWinnerFinalRank);
+						$toWrite[]=array('event'=>$EventToUse,'id'=>$myRow->OppAthId,'rank'=>$firstRankedPosition);
 					// perdente
-						$toWrite[]=array('event'=>$EventToUse,'id'=>$myRow->AthId,'rank'=>$myRow->EvWinnerFinalRank+1);
+						$toWrite[]=array('event'=>$EventToUse,'id'=>$myRow->AthId,'rank'=>$firstRankedPosition+1);
 					} else if ($phase==1) {
 					// vincente
-						$toWrite[]=array('event'=>$EventToUse,'id'=>$myRow->OppAthId,'rank'=>$myRow->EvWinnerFinalRank+2);
+						$toWrite[]=array('event'=>$EventToUse,'id'=>$myRow->OppAthId,'rank'=>$firstRankedPosition+2);
 					// perdente
-						$toWrite[]=array('event'=>$EventToUse,'id'=>$myRow->AthId,'rank'=>$myRow->EvWinnerFinalRank+3);
+						$toWrite[]=array('event'=>$EventToUse,'id'=>$myRow->AthId,'rank'=>$firstRankedPosition+3);
 					}
 
 					foreach ($toWrite as $values) {
@@ -315,6 +324,7 @@
                     }
                 } else {
                     $lstMatches = array();
+                    $isField3d = $myRow->isField3D;
                     while ($myRow) {
                         $avg = [
                             round(($myRow->Score / (strlen(trim($myRow->Arrowstring)) ?: (strlen(preg_replace("/\d/","",$myRow->SetPoints)) ? (strlen(preg_replace("/\d/","",$myRow->SetPoints))+1)*$myRow->DiEndArrows : ($myRow->DiArrows ?: 1)))), 3),
@@ -322,23 +332,36 @@
                             round(($myRow->OppScore / (strlen(trim($myRow->OppArrowstring)) ?: (strlen(preg_replace("/\d/","",$myRow->OppSetPoints)) ? (strlen(preg_replace("/\d/","",$myRow->OppSetPoints))+1)*$myRow->DiEndArrows : ($myRow->DiArrows ?: 1)))), 3),
                             round((valutaArrowString($myRow->OppTiebreak) / (strlen(trim($myRow->OppTiebreak)) ?: 1)), 3)
                         ];
-                        $lstMatches[$myRow->MatchNo] = $avg[0]*1000+($avg[1]/100);
+                        if($isField3d) {
+                            $lstMatches[$myRow->MatchNo] = $myRow->AthSO;
+                        } else {
+                            $lstMatches[$myRow->MatchNo] = $avg[0]*1000+($avg[1]/100);
+                        }
                         $toWrite[$myRow->MatchNo]=array('event'=>$EventToUse,'id'=>$myRow->AthId);
                         safe_w_SQL("UPDATE Finals SET FinAverageMatch='{$avg[0]}', FinAverageTie='{$avg[1]}' WHERE FinTournament='{$this->tournament}' AND FinEvent='$EventToUse' AND FinMatchNo='{$myRow->RealMatchNo}'");
                         safe_w_SQL("UPDATE Finals SET FinAverageMatch='{$avg[2]}', FinAverageTie='{$avg[3]}' WHERE FinTournament='{$this->tournament}' AND FinEvent='$EventToUse' AND FinMatchNo='{$myRow->OppRealMatchNo}'");
                         $myRow=safe_fetch($rs);
                     }
-                    arsort($lstMatches);
-                    $pos=numMatchesByPhase($phase)+SavedInPhase($phase)+1;
-                    $rank=$pos;
-                    $oldScore=-1;
-                    foreach ($lstMatches as $match=>$score) {
-                        if($oldScore!=$score) {
-                            $rank=$pos;
-                            $oldScore=$score;
+                    if(count($lstMatches)>=numMatchesByPhase($phase)) {
+                        if($isField3d) {
+                            asort($lstMatches);
+                        } else {
+                            arsort($lstMatches);
                         }
-                        $this->writeRow($toWrite[$match]['id'],$toWrite[$match]['event'],$rank);
-                        $pos++;
+                        $pos = $firstRankedPosition + numMatchesByPhase($phase) + SavedInPhase($phase);
+                        $rank = $pos;
+                        $oldScore = -1;
+                        foreach ($lstMatches as $match => $score) {
+                            if ($toWrite[$match]['id'] == 0) {
+                                continue;
+                            }
+                            if ($oldScore != $score) {
+                                $rank = $pos;
+                                $oldScore = $score;
+                            }
+                            $this->writeRow($toWrite[$match]['id'], $toWrite[$match]['event'], $rank);
+                            $pos++;
+                        }
                     }
 				}
 			} else {
@@ -366,6 +389,7 @@
 	 * @see ianseo/Common/Rank/Obj_Rank#calculate()
 	 */
 		public function calculate() {
+            $this->rankChanged = array();
 			if (count($this->opts['eventsC'])>0) {
 				foreach ($this->opts['eventsC'] as $c) {
 					list($event,$phase)=explode('@',$c);
@@ -403,6 +427,7 @@
 						return false;
 				}
 			}
+            $this->rankChanged = array_unique($this->rankChanged);
 			return true;
 		}
 

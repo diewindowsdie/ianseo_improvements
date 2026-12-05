@@ -2,6 +2,7 @@
 	require_once(dirname(dirname(dirname(__FILE__))) . '/config.php');
 	require_once('Common/Fun_FormatText.inc.php');
 	require_once('Common/Fun_Various.inc.php');
+    require_once('Qualification/Fun_Qualification.local.inc.php');
 
 /****** Controller ******/
 	$id=(isset($_REQUEST['id']) ? $_REQUEST['id'] : null);
@@ -22,21 +23,12 @@
 
 	$coId=0;
 	$coName='';
-	if (!IsBlocked(BIT_BLOCK_PARTICIPANT))
-	{
-		if (strlen($countryCode)>0)
-		{
-			$query
-				= "SELECT "
-					. "CoId,CoName "
-				. "FROM "
-					. "Countries "
-				. "WHERE "
-					. "CoCode=" . StrSafe_DB($countryCode) . " AND CoTournament=" . $tourId . " ";
+	if (!IsBlocked(BIT_BLOCK_PARTICIPANT)) {
+		if (strlen($countryCode)>0) {
+			$query = "SELECT CoId,CoName FROM Countries WHERE CoCode=" . StrSafe_DB($countryCode) . " AND CoTournament=" . $tourId;
 			$rs=safe_r_sql($query);
 
-			if ($rs)
-			{
+			if ($rs) {
 				$count=safe_num_rows($rs);
 
 				$countryCode=mb_convert_case($countryCode, MB_CASE_UPPER, "UTF-8");
@@ -50,24 +42,24 @@
 					$myRow=safe_fetch($rs);
 					$coName=AdjustCaseTitle($myRow->CoName);
 					$coId=$myRow->CoId;
-				}
-				else
-					$error=1;
-			}
-			else
-				$error=1;
+				} else {
+                    $error = 1;
+                }
+			} else {
+                $error = 1;
+            }
 		}
-	}
-	else
-		$error=1;
-	if ($error==0)
-	{
+	} else {
+        $error = 1;
+    }
+	if ($error==0) {
 		$query = "UPDATE Entries SET EnCountry=" . StrSafe_DB($coId) . " WHERE EnId=" . StrSafe_DB($id) . " ";
 		if($EnSelect=GetAccBoothEnWhere($id, true, true)) {
 			LogAccBoothQuerry("UPDATE Entries SET EnCountry=(select CoId from Countries were CoCode='$countryCode' and CoTournament=§TOCODETOID§) where $EnSelect");
 		}
 		$rs=safe_w_sql($query);
 		if(safe_w_affected_rows()) {
+            MakeTeamsAbs();
 			safe_w_sql("update Entries set EnBadgePrinted=0 where EnId=" . StrSafe_DB($id));
 			LogAccBoothQuerry("UPDATE Entries SET EnBadgePrinted=0 where $EnSelect");
 		}

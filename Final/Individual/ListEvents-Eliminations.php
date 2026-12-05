@@ -66,6 +66,7 @@ echo '<option value="2"'.($EVENT->EvElimType==2 ? ' selected="selected"' : '').'
 echo '<option value="3"'.($EVENT->EvElimType==3 ? ' selected="selected"' : '').'>'.get_text('WG_Pool2').'</option>';
 echo '<option value="4"'.($EVENT->EvElimType==4 ? ' selected="selected"' : '').'>'.get_text('WA_Pool4').'</option>';
 echo '<option value="5"'.($EVENT->EvElimType==5 ? ' selected="selected"' : '').'>'.get_text('R-Session', 'Tournament').'</option>';
+echo '<option value="6"'.($EVENT->EvElimType==6 ? ' selected="selected"' : '').'>'.get_text('EventType-6', 'Tournament').'</option>';
 echo '';
 echo '</select>';
 echo '</td>';

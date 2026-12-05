@@ -9,8 +9,7 @@ error_reporting(E_ALL);
 $StartLetter = ".";
 $ShowStatusLegend = false;
 $FirstTime=true;
-if (isset($PdfData->Data['Items']) && count($PdfData->Data['Items'])>0)
-{
+if (isset($PdfData->Data['Items']) && count($PdfData->Data['Items'])>0) {
 	foreach($PdfData->Data['Items'] as $Group => $Rows) {
 		if(!$FirstTime && ($SinglePage || !$pdf->SamePage(20))) {
 			$pdf->AddPage();
@@ -58,10 +57,10 @@ if (isset($PdfData->Data['Items']) && count($PdfData->Data['Items'])>0)
 				$pdf->AddPage();
 
 				$pdf->SetFont($pdf->FontStd,'B',10);
-				$pdf->Cell(0, 6,  $Rows[0]->EventName, 1, 1, 'C', 1);
+				$pdf->Cell(190, 6, $Rows[0]->EventName, 1, 1, 'C', 1);
 				$pdf->SetXY(170,$pdf->GetY()-6);
 			   	$pdf->SetFont($pdf->FontStd,'I',6);
-				$pdf->Cell(30, 6, $PdfData->Continue, 0, 1, 'R', 0);
+				$pdf->Cell(20, 6, $PdfData->Continue, 0, 1, 'R', 0);
 
 				$pdf->SetFont($pdf->FontStd,'B',7);
 				$pdf->Cell(8, 4, '№', 1, 0, 'C', 1);

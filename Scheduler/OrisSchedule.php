@@ -21,6 +21,7 @@ define("CellH",8);
 CheckTourSession(true);
 
 $PrintNames=isset($_REQUEST['TeamComponents']);
+$PrintTgt=isset($_REQUEST['TargetAssignment']);
 
 $pdf=new ResultPDF(get_text('FinalScheduleDetailed', 'Tournament'));
 
@@ -126,13 +127,19 @@ foreach($SessionMatches as $vSes => $items) {
                 $pdf->SetXY($pdf->GetX() - 10, $pdf->GetY() + CellH / 2);
                 $pdf->Cell(10, CellH / 2, mb_lcfirst(get_text("Rank")), 'BLR', 0, 'C', 0, 0, true, false, 'T', 'T');
                 $pdf->SetXY($pdf->GetX(), $pdf->GetY() - CellH / 2);
-                $pdf->Cell(45, CellH, get_text("ParticipantSchedule", "Tournament", "1"), 1, 0, 'L', 0);
+                $pdf->Cell(39+($PrintTgt ? 0:6), CellH, get_text("ParticipantSchedule", "Tournament", "1"), 1, 0, 'L', 0);
+                if($PrintTgt) {
+                    $pdf->Cell(6, CellH, "Tgt 1", '1', 0, 'C', 0);
+                }
 
                 $pdf->Cell(10, CellH / 2, get_text("RankScoreShort"), 'TLR', 0, 'C', 0, 0, true, false, 'T', 'B');
                 $pdf->SetXY($pdf->GetX() - 10, $pdf->GetY() + CellH / 2);
                 $pdf->Cell(10, CellH / 2, mb_lcfirst(get_text("Rank")), 'BLR', 0, 'C', 0, 0, true, false, 'T', 'T');
                 $pdf->SetXY($pdf->GetX(), $pdf->GetY() - CellH / 2);
-                $pdf->Cell(45, CellH, get_text("ParticipantSchedule", "Tournament", "2"), 1, 1, 'L', 0);
+                $pdf->Cell(39+($PrintTgt ? 0:6), CellH, get_text("ParticipantSchedule", "Tournament", "2"), 1, !$PrintTgt, 'L', 0);
+                if($PrintTgt) {
+                    $pdf->Cell(6, CellH, "Tgt 2", '1', 1, 'C', 0);
+                }
                 $pdf->SetFont('', '');
                 if ($runningDay != $item["scheduledDate"]) {
                     $sesInDay = 0;
@@ -165,20 +172,25 @@ foreach($SessionMatches as $vSes => $items) {
             } else {
                 $pdf->Cell(30, CellH + $ExtraLineHeight,'','LR' . ($evInSession == 0 ? 'T' : ''), 0, 'L', 0);
             }
+        //    $pdf->Cell(7, CellH + $ExtraLineHeight, $item['odfMatchName'], 1, 0, 'C', 0);
             $pdf->Cell(11, CellH + $ExtraLineHeight, (new DateTime($item["scheduledTime"]))->format('H:i'), 1, 0, 'C', 0);
             $pdf->Cell(30, CellH + $ExtraLineHeight, $rankData["sections"][$eventCode]["meta"]["eventName"], 1, 0, 'L', 0);
             $pdf->Cell(9, CellH + $ExtraLineHeight, $rankData["sections"][$eventCode]["phases"][key($rankData["sections"][$eventCode]["phases"])]["meta"][((($rankData["sections"][$eventCode]["meta"]["elimType"]??0) >=3 AND key($rankData["sections"][$eventCode]["phases"])>$rankData["sections"][$eventCode]["meta"]["firstPhase"]) ? "matchName" : "phaseName")], 1, 0, 'L', 0);
 
             $Name = (empty($item['odfPath']) or $item[$isTeam ? "countryName" : "athlete"]) ? $item[$isTeam ? "countryName" : "athlete"] : $item['odfPath'];
             $pdf->Cell(10, CellH + $ExtraLineHeight, ($item["qualRank"] ?? ''), 1, 0, 'R', 0);
-            $pdf->Cell(37, CellH, $Name, $AthlBorder, 0, 'L', 0);
+            $pdf->Cell(31+($PrintTgt ? 0:6), CellH, $Name, $AthlBorder, 0, 'L', 0);
             $pdf->Cell(8, CellH + $ExtraLineHeight, ($item["countryCode"] ?? ''), 1, 0, 'L', 0);
-
+            if($PrintTgt) {
+                $pdf->Cell(6, CellH + $ExtraLineHeight, ($item["target"] ?? ''), 1, 0, 'R', 0);
+            }
             $Name = (empty($item['oppOdfPath']) or $item[$isTeam ? "oppCountryName" : "oppAthlete"]) ? $item[$isTeam ? "oppCountryName" : "oppAthlete"] : $item['oppOdfPath'];
             $pdf->Cell(10, CellH + $ExtraLineHeight, ($item["oppQualRank"] ?? ''), 1, 0, 'R', 0);
-            $pdf->Cell(37, CellH, $Name, $AthlBorder, 0, 'L', 0);
-            $pdf->Cell(8, CellH + $ExtraLineHeight, ($item["oppCountryCode"] ?? ''), 1, 1, 'L', 0);
-
+            $pdf->Cell(31+($PrintTgt ? 0:6), CellH, $Name, $AthlBorder, 0, 'L', 0);
+            $pdf->Cell(8, CellH + $ExtraLineHeight, ($item["oppCountryCode"] ?? ''), 1, !$PrintTgt, 'L', 0);
+            if($PrintTgt) {
+                $pdf->Cell(6, CellH + $ExtraLineHeight, ($item["oppTarget"] ?? ''), 1, 1, 'R', 0);
+            }
             if ($isTeam and $PrintNames) {
                 $OrgX = $pdf->getX() + 93;
                 $Font = $pdf->getFontSizePt();
@@ -186,18 +198,18 @@ foreach($SessionMatches as $vSes => $items) {
                 if (!empty($rankData["sections"][$eventCode]['athletes'][$item['teamId']][$item['subTeam']])) {
                     foreach ($rankData["sections"][$eventCode]['athletes'][$item['teamId']][$item['subTeam']] as $k => $Component) {
                         $pdf->setxy($OrgX, 3 * $k + $OrgY + 6);
-                        $pdf->Cell(34, 3, $Component['athlete'], '', 0, 'L', 0);
+                        $pdf->Cell(33+($PrintTgt ? 0:6), 3, $Component['athlete'], '', 0, 'L', 0);
                     }
                 }
-                $pdf->Line($OrgX - 3, $OrgY + CellH + $ExtraLineHeight, $OrgX + 34, $OrgY + CellH + $ExtraLineHeight);
+                $pdf->Line($OrgX - 3, $OrgY + CellH + $ExtraLineHeight, $OrgX + 36+($PrintTgt ? 0:6), $OrgY + CellH + $ExtraLineHeight);
                 $OrgX += 55;
                 if (!empty($rankData["sections"][$eventCode]['athletes'][$item['oppTeamId']][$item['oppSubTeam']])) {
                     foreach ($rankData["sections"][$eventCode]['athletes'][$item['oppTeamId']][$item['oppSubTeam']] as $k => $Component) {
                         $pdf->setxy($OrgX, 3 * $k + $OrgY + 6);
-                        $pdf->Cell(34, 3, $Component['athlete'], '', 0, 'L', 0);
+                        $pdf->Cell(33+($PrintTgt ? 0:6), 3, $Component['athlete'], '', 0, 'L', 0);
                     }
                 }
-                $pdf->Line($OrgX - 3, $OrgY + CellH + $ExtraLineHeight, $OrgX + 34, $OrgY + CellH + $ExtraLineHeight);
+                $pdf->Line($OrgX - 3, $OrgY + CellH + $ExtraLineHeight, $OrgX + 36+($PrintTgt ? 0:6), $OrgY + CellH + $ExtraLineHeight);
                 $pdf->SetY($OrgY + CellH + $ExtraLineHeight);
                 $pdf->SetFontSize($Font);
             }

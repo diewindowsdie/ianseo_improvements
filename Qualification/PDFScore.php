@@ -20,7 +20,7 @@ checkFullACL(AclQualification, '', AclReadOnly);
 
 // switch to decide which scorecard type to print $_REQUEST['TourField3D']=$_SESSION['TourField3D'];
 
-$Session=intval($_REQUEST['x_Session']);
+$Session= (int)$_REQUEST['x_Session'];
 
 if(!empty($_REQUEST['SessionType']) and $_REQUEST['SessionType']=='E') {
 	$Session=$_REQUEST['x_ElimSession'];
