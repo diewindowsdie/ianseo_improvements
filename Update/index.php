@@ -1,4 +1,6 @@
 <?php
+//принудительное завершение встроенного механизма обновления для предотвращения поломки ianseo
+die();
 
 require_once(dirname(__FILE__, 2) . '/config.php');
 checkFullACL(AclRoot, '', AclReadWrite);
