@@ -164,6 +164,7 @@ $participantsPerOrganisation["sportSchoolsOlympic"] = getParticipantsFromOrganis
 $participantsPerOrganisation["sportFacilitiesOlympic"] = getParticipantsFromOrganisationCount(["^(?i).*УОР.*$"]);
 
 if (array_key_exists("doPrint", $_REQUEST)) {
+    define('PRINTLANG', 'ru');
     $pdf = new LabelPDF();
     $pdf->setMargins(10, 10, 10, );
     $pdf->setAutoPageBreak(true, 10);
